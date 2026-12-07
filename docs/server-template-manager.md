@@ -28,7 +28,7 @@ For `modify`:
 ## Restore behavior and limitations
 
 - Existing matching roles and channels are reused and updated; missing ones are created. The command never deletes server resources.
-- Applying a template requires Manage Roles, Manage Channels and Manage Server permissions. Discord role hierarchy still applies.
+- Applying a template requires Manage Roles, Manage Channels and Manage Server permissions. Discord role hierarchy still applies; roles above the bot's highest role cause a safe preflight failure before deletion.
 - Destination IDs are remapped to the newly created/reused roles and channels.
 - Community Onboarding restore is best-effort. The destination server must meet Discord's Community/Onboarding requirements; Discord can reject a payload that is invalid for that server.
 - Member-specific permission overwrites, messages from other users, member data, threads, server ownership, and private settings from external bots are not copied.
@@ -38,4 +38,9 @@ For `modify`:
 
 ## Storage
 
-Templates are stored under `mysticbot:server-templates:<creator-user-id>:<template-id>`. This makes the template library private to its creator and persistent when the configured database is persistent. If MysticBot falls back to in-memory storage, templates will be lost when the process restarts.
+Templates are stored under `mysticbot:server-templates:<creator-user-id>:<template-id>`. This makes the template library private to its creator and persistent when the configured database is persistent. If MysticBot falls back to in-memory storage, template save/list/edit/apply operations are blocked with a clear error instead of pretending the data is persistent. Configure a working PostgreSQL connection with `POSTGRES_URL` or `DATABASE_URL`, then restart and confirm the startup log reports PostgreSQL as fully operational. Templates previously saved only in memory are already lost and must be saved again after PostgreSQL is working.
+
+
+## Clean replacement scope
+
+The apply operation clears the supported MysticBot per-guild keys for guild configuration, welcome configuration, and leveling configuration, then restores those keys from the snapshot when present. It also attempts to restore captured Community Onboarding. It does not reset every possible Discord server setting, external bot configuration, member-specific data, or Discord-managed integrations. If onboarding is unavailable in the saved template or Discord rejects the payload, existing onboarding settings may remain unchanged.
