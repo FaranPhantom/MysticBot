@@ -487,8 +487,8 @@ export async function applyServerTemplate(guild, template) {
             }
 
             const remappedTriggers = (Array.isArray(sourceConfig.triggerChannels) ? sourceConfig.triggerChannels : [])
-                .map((oldChannelId) => channelIds.get(oldChannelId))
-                .filter((newChannelId) => newChannelId && channels.has(template.channels.find((item) => channelIds.get(item.id) === newChannelId)?.id));
+                .filter((oldChannelId) => channelIds.has(oldChannelId) && channels.has(oldChannelId))
+                .map((oldChannelId) => channelIds.get(oldChannelId));
 
             restoredValue = {
                 ...restoredValue,
