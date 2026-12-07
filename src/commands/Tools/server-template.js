@@ -1,4 +1,4 @@
-import { SlashCommandBuilder, PermissionFlagsBits, MessageFlags, EmbedBuilder } from 'discord.js';
+import { SlashCommandBuilder, PermissionFlagsBits, MessageFlags, EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } from 'discord.js';
 import {
     saveServerTemplate, listServerTemplates, getServerTemplate, renameServerTemplate,
     modifyServerTemplate, deleteServerTemplate, applyServerTemplate,
@@ -73,16 +73,46 @@ export default {
             }
             if (action === 'apply') {
                 const template = await getServerTemplate(interaction.client, ownerId, id);
-                const result = await applyServerTemplate(interaction.guild, template);
-                const embed = new EmbedBuilder().setColor(0x57F287).setTitle(`Applied ${template.name}`)
-                    .setDescription('Template structure and supported MysticBot settings have been restored. Existing matching resources were reused; nothing was deleted.')
+                const confirmation = new EmbedBuilder().setColor(0xF1C40F)
+                    .setTitle(`Apply template: ${template.name}?`)
+                    .setDescription('This will create missing roles/channels and update matching channels with the saved topics and role permissions. **It will not delete server resources.**')
                     .addFields(
-                        { name: 'Roles', value: `Created ${result.rolesCreated} · Reused ${result.rolesReused}`, inline: true },
-                        { name: 'Channels', value: `Created ${result.channelsCreated} · Reused ${result.channelsReused}`, inline: true },
-                        { name: 'Embeds posted', value: String(result.embedsSent), inline: true },
-                        { name: 'Community onboarding', value: result.onboardingRestored ? 'Restored' : 'Not restored (check Community setup requirements/API access).' },
+                        { name: 'Roles in template', value: String(template.roles.length), inline: true },
+                        { name: 'Channels in template', value: String(template.channels.length), inline: true },
+                        { name: 'Saved embeds', value: String(template.embeds.length), inline: true },
+                        { name: 'Important', value: 'Review the destination server first. Existing channels with matching names and types may have their permissions/topics updated.' },
                     );
-                return interaction.editReply({ embeds: [embed] });
+                const row = new ActionRowBuilder().addComponents(
+                    new ButtonBuilder().setCustomId(`template-apply-confirm:${interaction.id}`).setLabel('Apply template').setStyle(ButtonStyle.Danger),
+                    new ButtonBuilder().setCustomId(`template-apply-cancel:${interaction.id}`).setLabel('Cancel').setStyle(ButtonStyle.Secondary),
+                );
+                const prompt = await interaction.editReply({ embeds: [confirmation], components: [row] });
+                try {
+                    const click = await prompt.awaitMessageComponent({
+                        filter: (component) => component.user.id === interaction.user.id
+                            && component.customId.endsWith(interaction.id),
+                        time: 60_000,
+                    });
+                    await click.deferUpdate();
+                    if (click.customId.startsWith('template-apply-cancel:')) {
+                        return interaction.editReply({ content: 'Template application cancelled.', embeds: [], components: [] });
+                    }
+                    const result = await applyServerTemplate(interaction.guild, template);
+                    const embed = new EmbedBuilder().setColor(0x57F287).setTitle(`Applied ${template.name}`)
+                        .setDescription('Template structure and supported MysticBot settings have been restored. Existing matching resources were reused; nothing was deleted.')
+                        .addFields(
+                            { name: 'Roles', value: `Created ${result.rolesCreated} · Reused ${result.rolesReused}`, inline: true },
+                            { name: 'Channels', value: `Created ${result.channelsCreated} · Reused ${result.channelsReused}`, inline: true },
+                            { name: 'Embeds posted', value: String(result.embedsSent), inline: true },
+                            { name: 'Community onboarding', value: result.onboardingRestored ? 'Restored' : 'Not restored (check Community setup requirements/API access).' },
+                        );
+                    return interaction.editReply({ embeds: [embed], components: [] });
+                } catch (error) {
+                    if (error.code === 'InteractionCollectorError') {
+                        return interaction.editReply({ content: 'Confirmation expired. Run /template apply again when ready.', embeds: [], components: [] });
+                    }
+                    throw error;
+                }
             }
         } catch (error) {
             return interaction.editReply(`Template operation failed: ${error.message}`);
