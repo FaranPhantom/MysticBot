@@ -93,14 +93,22 @@ async function captureBotEmbeds(guild) {
         try {
             const messages = await channel.messages.fetch({ limit: 100 });
             for (const message of messages.values()) {
-                if (message.author.id !== guild.client.user.id || !message.embeds.length) continue;
+                // Copy embeds posted by bots (including external bots). Their private settings
+                // and custom interaction handlers are not portable, so only link buttons are kept
+                // for external bots. MysticBot's ticket panel has one supported custom button.
+                if (!message.author.bot || !message.embeds.length) continue;
+                const isMysticBotMessage = message.author.id === guild.client.user.id;
                 saved.push({
                     channelId: channel.id,
                     messageId: message.id,
+                    authorBotId: message.author.id,
                     embeds: message.embeds.map((embed) => embed.toJSON()),
                     components: message.components
                         .map((row) => row.toJSON())
-                        .filter((row) => row.components.every((component) => component.type === 2 && component.style === 5)),
+                        .filter((row) => row.components.length > 0 && row.components.every((component) =>
+                            (component.type === 2 && component.style === 5)
+                            || (isMysticBotMessage && component.type === 2 && component.custom_id === 'create_ticket')
+                        )),
                 });
             }
         } catch { /* inaccessible channels are recorded in the capture report */ }
