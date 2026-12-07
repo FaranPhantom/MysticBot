@@ -291,61 +291,101 @@ export async function applyServerTemplate(guild, template) {
     const roles = new Map();
     let rolesCreated = 0, rolesReused = 0, channelsCreated = 0, channelsReused = 0, embedsSent = 0;
 
-    // Saved roles are ordered from lowest to highest position; retain that order on the target.
+    // Discord role positions increase from bottom to top. Restore the saved roles
+    // in ascending position order: lowest role first (e.g. Mod), highest last (e.g. Owner).
     const roleDefinitions = [...template.roles].sort((a, b) => a.position - b.position);
     for (const definition of roleDefinitions) {
-        const role = await guild.roles.create({
-            name: definition.name, color: definition.color, hoist: definition.hoist,
-            mentionable: definition.mentionable, permissions: definition.permissions,
-            reason: `Apply MysticBot template: ${template.name}`,
-        });
-        rolesCreated++;
-        roles.set(definition.id, role);
+        try {
+            const role = await guild.roles.create({
+                name: definition.name, color: definition.color, hoist: definition.hoist,
+                mentionable: definition.mentionable, permissions: definition.permissions,
+                reason: `Apply MysticBot template: ${template.name}`,
+            });
+            rolesCreated++;
+            roles.set(definition.id, role);
+        } catch (error) {
+            throw new Error(`Could not create role "${definition.name}": ${error.message}`);
+        }
     }
 
-    // Position imported roles immediately below MysticBot's highest role.
+    // Place the newly-created roles directly below MysticBot, preserving Mod < Admin < Owner.
     const refreshedMe = await guild.members.fetchMe({ force: true });
     const refreshedBotHighest = refreshedMe.roles.highest;
+    const firstImportedPosition = refreshedBotHighest.position - roleDefinitions.length;
+    if (firstImportedPosition < 1) {
+        throw new Error('There is not enough role-position space below MysticBot to restore this template. Move MysticBot higher and try again.');
+    }
     const positionUpdates = roleDefinitions.map((definition, index) => ({
         role: roles.get(definition.id).id,
-        position: Math.max(1, refreshedBotHighest.position - roleDefinitions.length + index),
+        position: firstImportedPosition + index,
     }));
     if (positionUpdates.length) {
-        await guild.roles.setPositions(positionUpdates, `Restore role order from MysticBot template: ${template.name}`);
+        try {
+            await guild.roles.setPositions(positionUpdates);
+            await guild.roles.fetch();
+            const actual = roleDefinitions.map((definition) => ({
+                name: definition.name,
+                position: guild.roles.cache.get(roles.get(definition.id).id)?.position,
+            }));
+            const outOfOrder = actual.some((item, index) => index > 0 && item.position <= actual[index - 1].position);
+            if (outOfOrder) throw new Error(actual.map((item) => `${item.name}=${item.position}`).join(', '));
+        } catch (error) {
+            throw new Error(`Could not restore the saved role hierarchy (lowest to highest): ${error.message}`);
+        }
     }
 
     const channels = new Map();
-    const ordered = [...template.channels].sort((a, b) => {
-        if (a.type === ChannelType.GuildCategory) return -1;
-        if (b.type === ChannelType.GuildCategory) return 1;
-        return 0;
-    });
+    // Categories must exist before their child channels. Keep original order within each group.
+    const ordered = [
+        ...template.channels.filter((item) => item.type === ChannelType.GuildCategory),
+        ...template.channels.filter((item) => item.type !== ChannelType.GuildCategory),
+    ];
     for (const definition of ordered) {
-        const overwrites = definition.permissionOverwrites.map((entry) => {
+        const overwrites = (definition.permissionOverwrites || []).map((entry) => {
             const role = entry.role === '@everyone'
                 ? guild.roles.everyone
                 : [...roles.values()].find((item) => item.name === entry.role);
-            return role ? { id: role.id, allow: entry.allow, deny: entry.deny } : null;
+            return role ? { id: role.id, allow: entry.allow || [], deny: entry.deny || [] } : null;
         }).filter(Boolean);
         const options = {
-            name: definition.name, type: definition.type, topic: definition.topic || undefined,
-            nsfw: definition.nsfw, rateLimitPerUser: definition.rateLimitPerUser,
+            name: definition.name,
+            type: definition.type,
             permissionOverwrites: overwrites,
             reason: `Apply MysticBot template: ${template.name}`,
         };
-        if (definition.type === ChannelType.GuildCategory) delete options.topic;
-        if (definition.bitrate) options.bitrate = definition.bitrate;
-        if (definition.userLimit) options.userLimit = definition.userLimit;
-        if (definition.rtcRegion) options.rtcRegion = definition.rtcRegion;
-        if (definition.defaultAutoArchiveDuration) options.defaultAutoArchiveDuration = definition.defaultAutoArchiveDuration;
-        if (definition.defaultThreadRateLimitPerUser) options.defaultThreadRateLimitPerUser = definition.defaultThreadRateLimitPerUser;
+        const textTypes = [ChannelType.GuildText, ChannelType.GuildAnnouncement, ChannelType.GuildForum, ChannelType.GuildMedia];
+        const voiceTypes = [ChannelType.GuildVoice, ChannelType.GuildStageVoice];
+        if (textTypes.includes(definition.type)) {
+            if (definition.topic) options.topic = definition.topic;
+            options.nsfw = Boolean(definition.nsfw);
+            options.rateLimitPerUser = definition.rateLimitPerUser || 0;
+        }
+        if (voiceTypes.includes(definition.type)) {
+            if (definition.bitrate) options.bitrate = definition.bitrate;
+            if (definition.userLimit) options.userLimit = definition.userLimit;
+            if (definition.rtcRegion) options.rtcRegion = definition.rtcRegion;
+        }
+        if ([ChannelType.GuildForum, ChannelType.GuildMedia].includes(definition.type)) {
+            if (definition.defaultAutoArchiveDuration) options.defaultAutoArchiveDuration = definition.defaultAutoArchiveDuration;
+            if (definition.defaultThreadRateLimitPerUser) options.defaultThreadRateLimitPerUser = definition.defaultThreadRateLimitPerUser;
+            if (definition.defaultSortOrder != null) options.defaultSortOrder = definition.defaultSortOrder;
+            if (definition.defaultForumLayout != null) options.defaultForumLayout = definition.defaultForumLayout;
+        }
+        if (definition.type !== ChannelType.GuildCategory) {
+            const parent = channels.get(definition.parentId);
+            if (definition.parentId && !parent) {
+                throw new Error(`Cannot create channel "${definition.name}": its saved category could not be restored.`);
+            }
+            if (parent) options.parent = parent.id;
+        }
 
-        const channel = await guild.channels.create({
-            ...options,
-            ...(definition.type === ChannelType.GuildCategory ? {} : { parent: channels.get(definition.parentId)?.id || null }),
-        });
-        channelsCreated++;
-        channels.set(definition.id, channel);
+        try {
+            const channel = await guild.channels.create(options);
+            channelsCreated++;
+            channels.set(definition.id, channel);
+        } catch (error) {
+            throw new Error(`Could not create channel "${definition.name}" (Discord channel type ${definition.type}): ${error.message}`);
+        }
     }
 
     const { roleIds, channelIds } = buildIdMaps(template, guild, roles, channels);
