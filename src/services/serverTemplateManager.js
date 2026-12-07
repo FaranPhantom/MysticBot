@@ -197,7 +197,8 @@ export async function modifyServerTemplate(client, ownerId, id, section, target,
     await getDb(client).set(PREFIX(ownerId) + id, template);
     return template;
 }
-\nexport async function deleteServerTemplate(client, ownerId, id) {
+
+export async function deleteServerTemplate(client, ownerId, id) {
     await getServerTemplate(client, ownerId, id);
     await getDb(client).delete(PREFIX(ownerId) + id);
 }
@@ -240,7 +241,8 @@ export async function applyServerTemplate(guild, template) {
             });
             rolesCreated++;
         }
-        await role.edit({ color: definition.color, hoist: definition.hoist, mentionable: definition.mentionable, permissions: definition.permissions });\n        roles.set(definition.id, role);
+        await role.edit({ color: definition.color, hoist: definition.hoist, mentionable: definition.mentionable, permissions: definition.permissions });
+        roles.set(definition.id, role);
     }
     const channels = new Map();
     const ordered = [...template.channels].sort((a, b) => {
@@ -271,7 +273,10 @@ export async function applyServerTemplate(guild, template) {
         if (definition.defaultThreadRateLimitPerUser) options.defaultThreadRateLimitPerUser = definition.defaultThreadRateLimitPerUser;
         if (channel) {
             channelsReused++;
-            if (definition.type !== ChannelType.GuildCategory) {\n                const { type: _type, ...editOptions } = options;\n                await channel.edit({ ...editOptions, parent: channels.get(definition.parentId)?.id || null });\n            }
+            if (definition.type !== ChannelType.GuildCategory) {
+                const { type: _type, ...editOptions } = options;
+                await channel.edit({ ...editOptions, parent: channels.get(definition.parentId)?.id || null });
+            }
             else await channel.permissionOverwrites.set(overwrites);
         } else {
             channel = await guild.channels.create({
