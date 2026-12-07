@@ -75,12 +75,16 @@ export default {
                 const template = await getServerTemplate(interaction.client, ownerId, id);
                 const confirmation = new EmbedBuilder().setColor(0xF1C40F)
                     .setTitle(`Apply template: ${template.name}?`)
-                    .setDescription('This will create missing roles/channels and update matching channels with the saved topics and role permissions. **It will not delete server resources.**')
+                    .setDescription(
+                        '**WARNING: THIS IS A CLEAN REPLACEMENT.** Clicking Apply will delete all regular channels and all non-managed roles in this server, then rebuild the saved template. This cannot be undone.'
+                    )
                     .addFields(
-                        { name: 'Roles in template', value: String(template.roles.length), inline: true },
-                        { name: 'Channels in template', value: String(template.channels.length), inline: true },
+                        { name: 'Roles to create', value: String(template.roles.length), inline: true },
+                        { name: 'Channels to create', value: String(template.channels.length), inline: true },
                         { name: 'Saved embeds', value: String(template.embeds.length), inline: true },
-                        { name: 'Important', value: 'Review the destination server first. Existing channels with matching names and types may have their permissions/topics updated.' },
+                        { name: 'What is preserved', value: '@everyone, MysticBot and other Discord-managed/integration roles, server members, and server ownership.' },
+                        { name: 'Before continuing', value: 'Move the MysticBot bot role above every normal role. The bot cannot move its own managed role. Make sure this server has no channels or roles you need to keep.' },
+                        { name: 'Settings', value: 'Supported MysticBot guild, welcome, and leveling settings are cleared first, then restored from the template. Unsupported Discord settings and external bot settings are not reset.' },
                     );
                 const row = new ActionRowBuilder().addComponents(
                     new ButtonBuilder().setCustomId(`template-apply-confirm:${interaction.id}`).setLabel('Apply template').setStyle(ButtonStyle.Danger),
@@ -99,10 +103,10 @@ export default {
                     }
                     const result = await applyServerTemplate(interaction.guild, template);
                     const embed = new EmbedBuilder().setColor(0x57F287).setTitle(`Applied ${template.name}`)
-                        .setDescription('Template structure and supported MysticBot settings have been restored. Existing matching resources were reused; nothing was deleted.')
+                        .setDescription('The clean replacement completed. Existing regular channels and non-managed roles were deleted, then the saved template was rebuilt.')
                         .addFields(
-                            { name: 'Roles', value: `Created ${result.rolesCreated} · Reused ${result.rolesReused}`, inline: true },
-                            { name: 'Channels', value: `Created ${result.channelsCreated} · Reused ${result.channelsReused}`, inline: true },
+                            { name: 'Roles', value: `Deleted ${result.rolesDeleted} · Created ${result.rolesCreated}`, inline: true },
+                            { name: 'Channels', value: `Deleted ${result.channelsDeleted} · Created ${result.channelsCreated}`, inline: true },
                             { name: 'Embeds posted', value: String(result.embedsSent), inline: true },
                             { name: 'Community onboarding', value: result.onboardingRestored ? 'Restored' : 'Not restored (check Community setup requirements/API access).' },
                         );
