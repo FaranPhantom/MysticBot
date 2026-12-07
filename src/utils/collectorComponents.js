@@ -3,8 +3,8 @@ const COLLECTOR_MANAGED_PREFIXES = [
   'config_select',
   'config_wizard',
   'cmdaccess_',
-  'template-apply-confirm:',
-  'template-apply-cancel:',
+  'template-apply-confirm',
+  'template-apply-cancel',
 ];
 
 export function isCollectorManagedComponent(customId = '') {
