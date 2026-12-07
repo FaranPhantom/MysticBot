@@ -79,15 +79,19 @@ export default {
                         .setFooter({ text: embedFooter });
                     
                     let bannerAttachment = null;
-                    try {
-                        const bannerBuffer = await generateWelcomeBanner(member, welcomeConfig);
-                        bannerAttachment = new AttachmentBuilder(bannerBuffer, { name: 'welcome-banner.png' });
-                        embed.setImage('attachment://welcome-banner.png');
-                    } catch (bannerError) {
-                        logger.warn(`Could not generate welcome banner for guild ${guild.id}; using configured image fallback.`, {
-                            error: bannerError.message,
-                            guildId: guild.id,
-                        });
+                    if (permissions.has(PermissionFlagsBits.AttachFiles)) {
+                        try {
+                            const bannerBuffer = await generateWelcomeBanner(member, welcomeConfig);
+                            bannerAttachment = new AttachmentBuilder(bannerBuffer, { name: 'welcome-banner.png' });
+                            embed.setImage('attachment://welcome-banner.png');
+                        } catch (bannerError) {
+                            logger.warn(`Could not generate welcome banner for guild ${guild.id}; using configured image fallback.`, {
+                                error: bannerError.message,
+                                guildId: guild.id,
+                            });
+                        }
+                    }
+                    if (!bannerAttachment) {
                         if (welcomeConfig.welcomeImage) {
                             embed.setImage(welcomeConfig.welcomeImage);
                         } else if (welcomeConfig.welcomeEmbed?.image?.url) {
