@@ -114,7 +114,6 @@ export default {
 
             const everyone = guild.roles.everyone;
             const staffRoles = ['Owner', 'Admin', 'Moderator', 'Support'].map(name => roles.get(name)).filter(Boolean);
-            const memberRole = roles.get('Member');
 
             for (const categoryDefinition of CATEGORY_DEFINITIONS) {
                 let category = guild.channels.cache.find(channel =>
@@ -127,6 +126,7 @@ export default {
                         ? [
                             { id: everyone.id, deny: [PermissionFlagsBits.ViewChannel] },
                             ...staffRoles.map(role => ({ id: role.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory] })),
+                            { id: botMember.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.ManageChannels] },
                         ]
                         : [];
                     category = await guild.channels.create({
@@ -165,19 +165,7 @@ export default {
                                     ...(channelType === ChannelType.GuildVoice ? [PermissionFlagsBits.Connect, PermissionFlagsBits.Speak] : []),
                                 ],
                             })),
-                        ];
-                    } else if (memberRole) {
-                        overwrites = [
-                            { id: everyone.id, deny: [PermissionFlagsBits.SendMessages] },
-                            {
-                                id: memberRole.id,
-                                allow: [
-                                    PermissionFlagsBits.ViewChannel,
-                                    PermissionFlagsBits.SendMessages,
-                                    PermissionFlagsBits.ReadMessageHistory,
-                                    ...(channelType === ChannelType.GuildVoice ? [PermissionFlagsBits.Connect, PermissionFlagsBits.Speak] : []),
-                                ],
-                            },
+                            { id: botMember.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.ManageChannels, ...(channelType === ChannelType.GuildVoice ? [PermissionFlagsBits.Connect, PermissionFlagsBits.Speak] : [])] },
                         ];
                     }
 
