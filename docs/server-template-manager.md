@@ -21,7 +21,7 @@ For `modify`:
 
 - Non-managed roles, their names, colors, permissions, hoist and mentionable settings.
 - Categories and supported channels, topics, slowmode, voice settings and role-based permission overwrites.
-- MysticBot guild configuration, welcome configuration and leveling configuration.
+- MysticBot guild configuration, including ticket-system setup (panel channel/message, open and closed categories, staff role, per-user ticket limit, and DM-on-close setting), plus welcome and leveling configuration. Ticket conversations, open/closed ticket records, and member-specific ticket data are not copied.
 - Supported feature setup records: application roles/settings, per-role application settings, Join-to-Create configuration and channel mappings, server counter configuration, and reaction-role panel configuration when its source bot embed message was captured.
 - Bot-authored embeds (MysticBot and other bots) found in the most recent 100 messages per accessible text channel. MysticBot's supported `create_ticket` panel button is restored with its handler.
 - Discord Community Onboarding payload, when the bot can read it.
