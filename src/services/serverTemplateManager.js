@@ -291,10 +291,11 @@ export async function applyServerTemplate(guild, template) {
     const roles = new Map();
     let rolesCreated = 0, rolesReused = 0, channelsCreated = 0, channelsReused = 0, embedsSent = 0;
 
-    // Discord role positions increase from bottom to top. Restore the saved roles
-    // in ascending position order: lowest role first (e.g. Mod), highest last (e.g. Owner).
+    // Discord creates a new role at the bottom of the role list by default.
+    // To finish with Mod < Admin < Owner, create in reverse order: Owner, Admin, Mod.
+    // Each later creation is inserted below the roles created earlier.
     const roleDefinitions = [...template.roles].sort((a, b) => a.position - b.position);
-    for (const definition of roleDefinitions) {
+    for (const definition of [...roleDefinitions].reverse()) {
         try {
             const role = await guild.roles.create({
                 name: definition.name, color: definition.color, hoist: definition.hoist,
@@ -308,30 +309,21 @@ export async function applyServerTemplate(guild, template) {
         }
     }
 
-    // Place the newly-created roles directly below MysticBot, preserving Mod < Admin < Owner.
-    const refreshedMe = await guild.members.fetchMe({ force: true });
-    const refreshedBotHighest = refreshedMe.roles.highest;
-    const firstImportedPosition = refreshedBotHighest.position - roleDefinitions.length;
-    if (firstImportedPosition < 1) {
-        throw new Error('There is not enough role-position space below MysticBot to restore this template. Move MysticBot higher and try again.');
-    }
-    const positionUpdates = roleDefinitions.map((definition, index) => ({
-        role: roles.get(definition.id).id,
-        position: firstImportedPosition + index,
+    // Verify the resulting hierarchy instead of assigning absolute positions that can
+    // collide with Discord-managed roles or silently move imported roles unexpectedly.
+    await guild.roles.fetch();
+    const actualRoleOrder = roleDefinitions.map((definition) => ({
+        name: definition.name,
+        position: guild.roles.cache.get(roles.get(definition.id).id)?.position,
     }));
-    if (positionUpdates.length) {
-        try {
-            await guild.roles.setPositions(positionUpdates);
-            await guild.roles.fetch();
-            const actual = roleDefinitions.map((definition) => ({
-                name: definition.name,
-                position: guild.roles.cache.get(roles.get(definition.id).id)?.position,
-            }));
-            const outOfOrder = actual.some((item, index) => index > 0 && item.position <= actual[index - 1].position);
-            if (outOfOrder) throw new Error(actual.map((item) => `${item.name}=${item.position}`).join(', '));
-        } catch (error) {
-            throw new Error(`Could not restore the saved role hierarchy (lowest to highest): ${error.message}`);
-        }
+    const roleOrderRestored = actualRoleOrder.every((item, index) =>
+        index === 0 || item.position > actualRoleOrder[index - 1].position
+    );
+    if (!roleOrderRestored) {
+        throw new Error(
+            `Discord did not preserve the requested role order (lowest to highest): ${actualRoleOrder.map((item) => `${item.name}=${item.position}`).join(', ')}. `
+            + 'No channels were created because the role hierarchy could not be verified.'
+        );
     }
 
     const channels = new Map();
