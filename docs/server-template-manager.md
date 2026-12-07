@@ -23,24 +23,24 @@ For `modify`:
 - Categories and supported channels, topics, slowmode, voice settings and role-based permission overwrites.
 - MysticBot guild configuration, welcome configuration and leveling configuration.
 - Supported feature setup records: application roles/settings, per-role application settings, Join-to-Create configuration and channel mappings, server counter configuration, and reaction-role panel configuration when its source bot embed message was captured.
-- MysticBot-authored embeds found in the most recent 100 messages per accessible text channel.
+- Bot-authored embeds (MysticBot and other bots) found in the most recent 100 messages per accessible text channel. MysticBot's supported `create_ticket` panel button is restored with its handler.
 - Discord Community Onboarding payload, when the bot can read it.
 
 ## Restore behavior and limitations
 
-- Existing matching roles and channels are reused and updated; missing ones are created. The command never deletes server resources.
+- Applying a template is a destructive clean replacement: regular channels and non-managed roles are deleted and recreated from the snapshot. `@everyone`, managed/integration roles, members, and server ownership are preserved.
 - Applying a template requires Manage Roles, Manage Channels and Manage Server permissions. Discord role hierarchy still applies; roles above the bot's highest role cause a safe preflight failure before deletion.
 - Destination IDs are remapped to the newly created/reused roles and channels.
 - Community Onboarding restore is best-effort. The destination server must meet Discord's Community/Onboarding requirements; Discord can reject a payload that is invalid for that server.
 - Member-specific permission overwrites, messages from other users, member data, threads, server ownership, and private settings from external bots are not copied.
 - Feature configuration snapshots deliberately exclude member progress and activity records, including active tickets, warnings, economy balances, birthdays, and application submissions. Reaction-role records are restored only when the related bot-authored embed message was captured and recreated; otherwise that record is skipped.
-- Only MysticBot-authored embeds from the most recent 100 messages in each accessible text channel are captured. Only link-style buttons are preserved; interactive custom-ID buttons need their own destination handlers.
+- Bot-authored embeds from the most recent 100 messages in each accessible text channel are captured. Link-style buttons are preserved. External bots' custom-ID buttons are omitted because their interaction handlers are not part of MysticBot; the MysticBot ticket panel's `create_ticket` button is a specific supported exception.
 - MysticBot slash commands are registered by the MysticBot application, not copied per server. Per-server command permissions and command-specific settings are not yet included in this first implementation.
 - The snapshot stores configuration, not the bot's secret tokens or credentials.
 
 ## Storage
 
-Templates are stored under `mysticbot:server-templates:<creator-user-id>:<template-id>`. This makes the template library private to its creator and persistent when the configured database is persistent. If MysticBot falls back to in-memory storage, template save/list/edit/apply operations are blocked with a clear error instead of pretending the data is persistent. Configure a working PostgreSQL connection with `POSTGRES_URL` or `DATABASE_URL`, then restart and confirm the startup log reports PostgreSQL as fully operational. Templates previously saved only in memory are already lost and must be saved again after PostgreSQL is working.
+Templates are stored under `mysticbot:server-templates:<creator-user-id>:<template-id>`. This makes the template library private to its creator and persistent when the configured database is persistent. If MysticBot falls back to in-memory storage, template operations can run temporarily, but saved templates disappear when the process restarts. Configure a working PostgreSQL connection with `POSTGRES_URL` or `DATABASE_URL`, then restart and confirm the startup log reports PostgreSQL as fully operational.
 
 
 ## Clean replacement scope
