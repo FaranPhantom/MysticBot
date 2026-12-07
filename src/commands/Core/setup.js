@@ -9,6 +9,7 @@ import {
 import { patchGuildConfig } from '../../services/config/guildConfig.js';
 import { saveLevelingConfig } from '../../services/leveling/leveling.js';
 import { loadTemplate } from '../../services/templateInstaller/templateLoader.js';
+import { syncTemplateEmbeds } from '../../services/templateInstaller/embedManager.js';
 import { logger } from '../../utils/logger.js';
 
 const REQUIRED_BOT_PERMISSIONS = [
@@ -262,7 +263,9 @@ async function runTemplateSetup(interaction, templateId) {
         announceLevelUp: true,
     });
 
-    return { template, counts };
+    const embedResults = await syncTemplateEmbeds(guild, template, channelsByKey);
+
+    return { template, counts, embedResults };
 }
 
 export default {
@@ -291,7 +294,7 @@ export default {
         await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
         try {
-            const { template, counts } = await runTemplateSetup(interaction, 'gaming');
+            const { template, counts, embedResults } = await runTemplateSetup(interaction, 'gaming');
             const embed = new EmbedBuilder()
                 .setColor(0x2ECC71)
                 .setTitle(`🎮 ${template.name} setup completed`)
@@ -300,8 +303,10 @@ export default {
                     { name: 'Roles', value: `Created: **${counts.rolesCreated}** · Reused: **${counts.rolesReused}**`, inline: true },
                     { name: 'Categories', value: `Created: **${counts.categoriesCreated}** · Reused: **${counts.categoriesReused}**`, inline: true },
                     { name: 'Channels', value: `Created: **${counts.channelsCreated}** · Reused: **${counts.channelsReused}**`, inline: true },
-                    { name: 'Configured', value: 'Auto-role target, moderation role mapping, audit logging, and leveling.' },
-                    { name: 'Not included yet', value: 'Welcome embeds, onboarding questions, reaction/button roles, ticket panel, and banner posting are separate upcoming modules.' },
+                    { name: 'Embeds', value: `Created: **${embedResults.created}** · Updated: **${embedResults.updated}** · Skipped: **${embedResults.skipped}**`, inline: true },
+                    { name: 'Configured', value: 'Auto-role target, moderation role mapping, audit logging, leveling, and template embeds.' },
+                    ...(embedResults.failures.length ? [{ name: 'Embed notes', value: embedResults.failures.slice(0, 5).join('\\n').slice(0, 1000) }] : []),
+                    { name: 'Not included yet', value: 'Interactive onboarding questions, role buttons, ticket actions, and automatic banner uploads are separate upcoming modules.' },
                 )
                 .setFooter({ text: 'MysticBot · Template installer' })
                 .setTimestamp();
