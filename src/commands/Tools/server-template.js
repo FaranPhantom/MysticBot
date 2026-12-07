@@ -1,7 +1,7 @@
 import { SlashCommandBuilder, PermissionFlagsBits, MessageFlags, EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } from 'discord.js';
 import {
     saveServerTemplate, listServerTemplates, getServerTemplate, renameServerTemplate,
-    modifyServerTemplate, deleteServerTemplate, applyServerTemplate,
+    modifyServerTemplate, updateServerTemplateDescription, deleteServerTemplate, applyServerTemplate,
 } from '../../services/serverTemplateManager.js';
 
 const canManage = (interaction) => interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild)
