@@ -82,8 +82,17 @@ function makeReadOnlyOverwrites(guild, roles, categoryVisibility) {
 
     for (const key of writableStaffKeys) {
         if (!roles[key]) continue;
-        const overwrite = base.find((entry) => entry.id === roles[key].id);
-        if (overwrite && !overwrite.allow.includes(PermissionFlagsBits.SendMessages)) {
+        let overwrite = base.find((entry) => entry.id === roles[key].id);
+        if (!overwrite) {
+            overwrite = {
+                id: roles[key].id,
+                type: OverwriteType.Role,
+                allow: [],
+                deny: [],
+            };
+            base.push(overwrite);
+        }
+        if (!overwrite.allow.includes(PermissionFlagsBits.SendMessages)) {
             overwrite.allow.push(PermissionFlagsBits.SendMessages);
         }
     }
