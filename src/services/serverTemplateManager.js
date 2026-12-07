@@ -13,7 +13,17 @@ function safeJson(value) {
     return JSON.parse(JSON.stringify(value));
 }
 function getDb(client) {
-    if (!client.db?.get || !client.db?.set || !client.db?.list) throw new Error('MysticBot database is unavailable.');
+    if (!client.db?.get || !client.db?.set || !client.db?.list || !client.db?.delete) {
+        throw new Error('MysticBot database is unavailable.');
+    }
+    const status = client.db.getStatus?.();
+    if (status?.isDegraded) {
+        throw new Error(
+            'Template storage is currently temporary because PostgreSQL is unavailable. '
+            + 'Your templates cannot be saved safely until PostgreSQL is connected. '
+            + 'Check the startup log for “DATABASE RUNNING IN DEGRADED MODE”, configure POSTGRES_URL (or DATABASE_URL), then restart MysticBot.'
+        );
+    }
     return client.db;
 }
 function roleRef(role) {
@@ -222,7 +232,7 @@ function mapOverwrite(definition, guild, roleIds) {
     return { id, allow: definition.allow, deny: definition.deny };
 }
 export async function applyServerTemplate(guild, template) {
-    // Always refresh the bot member so recently granted role permissions are reflected.
+    // Refresh effective permissions and hierarchy before making any destructive changes.
     const me = await guild.members.fetchMe({ force: true });
     const requiredPermissions = [
         ['Manage Roles', PermissionFlagsBits.ManageRoles],
@@ -238,24 +248,77 @@ export async function applyServerTemplate(guild, template) {
             + 'Please grant Administrator to the MysticBot bot role (not just your own account), then try again.'
         );
     }
+
+    const db = getDb(guild.client);
     await guild.roles.fetch();
     await guild.channels.fetch();
+
+    const botHighestRole = me.roles.highest;
+    const unmanageableRoles = guild.roles.cache.filter((role) =>
+        role.id !== guild.roles.everyone.id
+        && !role.managed
+        && role.position >= botHighestRole.position
+    );
+    if (unmanageableRoles.size) {
+        const names = [...unmanageableRoles.values()].map((role) => role.name).slice(0, 8).join(', ');
+        throw new Error(
+            `Move the MysticBot role above every normal server role before applying this clean template. `
+            + `These roles are currently at or above MysticBot: ${names}. No server changes have been made.`
+        );
+    }
+
+    // Remove channels first so their role overwrites and category dependencies disappear.
+    let channelsDeleted = 0;
+    let rolesDeleted = 0;
+    const existingChannels = [...guild.channels.cache.values()]
+        .filter((channel) => !channel.isThread())
+        .sort((a, b) => Number(a.type === ChannelType.GuildCategory) - Number(b.type === ChannelType.GuildCategory));
+    for (const channel of existingChannels) {
+        await channel.delete(`Clean replacement with MysticBot template: ${template.name}`);
+        channelsDeleted++;
+    }
+
+    // Keep @everyone and Discord-managed/integration roles. The bot's own managed role is protected.
+    const existingRoles = [...guild.roles.cache.values()]
+        .filter((role) => role.id !== guild.roles.everyone.id && !role.managed)
+        .sort((a, b) => a.position - b.position);
+    for (const role of existingRoles) {
+        await role.delete(`Clean replacement with MysticBot template: ${template.name}`);
+        rolesDeleted++;
+    }
+
+    // Clear the supported per-guild MysticBot settings before restoring the template snapshot.
+    await db.delete(`guild:${guild.id}:config`);
+    await db.delete(`guild:${guild.id}:welcome`);
+    await db.delete(`guild:${guild.id}:leveling:config`);
+
+    await guild.roles.fetch();
     const roles = new Map();
     let rolesCreated = 0, rolesReused = 0, channelsCreated = 0, channelsReused = 0, embedsSent = 0;
-    for (const definition of template.roles) {
-        let role = guild.roles.cache.find((candidate) => candidate.name === definition.name && !candidate.managed);
-        if (role) rolesReused++;
-        else {
-            role = await guild.roles.create({
-                name: definition.name, color: definition.color, hoist: definition.hoist,
-                mentionable: definition.mentionable, permissions: definition.permissions,
-                reason: `Apply MysticBot template: ${template.name}`,
-            });
-            rolesCreated++;
-        }
-        await role.edit({ color: definition.color, hoist: definition.hoist, mentionable: definition.mentionable, permissions: definition.permissions });
+
+    // Saved roles are ordered from lowest to highest position; retain that order on the target.
+    const roleDefinitions = [...template.roles].sort((a, b) => a.position - b.position);
+    for (const definition of roleDefinitions) {
+        const role = await guild.roles.create({
+            name: definition.name, color: definition.color, hoist: definition.hoist,
+            mentionable: definition.mentionable, permissions: definition.permissions,
+            reason: `Apply MysticBot template: ${template.name}`,
+        });
+        rolesCreated++;
         roles.set(definition.id, role);
     }
+
+    // Position imported roles immediately below MysticBot's highest role.
+    const refreshedMe = await guild.members.fetchMe({ force: true });
+    const refreshedBotHighest = refreshedMe.roles.highest;
+    const positionUpdates = roleDefinitions.map((definition, index) => ({
+        role: roles.get(definition.id).id,
+        position: Math.max(1, refreshedBotHighest.position - roleDefinitions.length + index),
+    }));
+    if (positionUpdates.length) {
+        await guild.roles.setPositions(positionUpdates, `Restore role order from MysticBot template: ${template.name}`);
+    }
+
     const channels = new Map();
     const ordered = [...template.channels].sort((a, b) => {
         if (a.type === ChannelType.GuildCategory) return -1;
@@ -263,12 +326,10 @@ export async function applyServerTemplate(guild, template) {
         return 0;
     });
     for (const definition of ordered) {
-        let channel = guild.channels.cache.find((candidate) =>
-            candidate.name === definition.name && candidate.type === definition.type
-            && (definition.type === ChannelType.GuildCategory || candidate.parentId === channels.get(definition.parentId)?.id),
-        );
         const overwrites = definition.permissionOverwrites.map((entry) => {
-            const role = entry.role === '@everyone' ? guild.roles.everyone : [...roles.values()].find((item) => item.name === entry.role);
+            const role = entry.role === '@everyone'
+                ? guild.roles.everyone
+                : [...roles.values()].find((item) => item.name === entry.role);
             return role ? { id: role.id, allow: entry.allow, deny: entry.deny } : null;
         }).filter(Boolean);
         const options = {
@@ -283,22 +344,15 @@ export async function applyServerTemplate(guild, template) {
         if (definition.rtcRegion) options.rtcRegion = definition.rtcRegion;
         if (definition.defaultAutoArchiveDuration) options.defaultAutoArchiveDuration = definition.defaultAutoArchiveDuration;
         if (definition.defaultThreadRateLimitPerUser) options.defaultThreadRateLimitPerUser = definition.defaultThreadRateLimitPerUser;
-        if (channel) {
-            channelsReused++;
-            if (definition.type !== ChannelType.GuildCategory) {
-                const { type: _type, ...editOptions } = options;
-                await channel.edit({ ...editOptions, parent: channels.get(definition.parentId)?.id || null });
-            }
-            else await channel.permissionOverwrites.set(overwrites);
-        } else {
-            channel = await guild.channels.create({
-                ...options,
-                ...(definition.type === ChannelType.GuildCategory ? {} : { parent: channels.get(definition.parentId)?.id || null }),
-            });
-            channelsCreated++;
-        }
+
+        const channel = await guild.channels.create({
+            ...options,
+            ...(definition.type === ChannelType.GuildCategory ? {} : { parent: channels.get(definition.parentId)?.id || null }),
+        });
+        channelsCreated++;
         channels.set(definition.id, channel);
     }
+
     const { roleIds, channelIds } = buildIdMaps(template, guild, roles, channels);
     const replaceIds = (value) => {
         if (typeof value === 'string') return channelIds.get(value) || roleIds.get(value) || value;
@@ -306,10 +360,10 @@ export async function applyServerTemplate(guild, template) {
         if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, replaceIds(item)]));
         return value;
     };
-    const db = getDb(guild.client);
     if (template.botConfig.guildConfig) await db.set(`guild:${guild.id}:config`, replaceIds(template.botConfig.guildConfig));
     if (template.botConfig.welcome) await db.set(`guild:${guild.id}:welcome`, replaceIds(template.botConfig.welcome));
     if (template.botConfig.leveling) await db.set(`guild:${guild.id}:leveling:config`, replaceIds(template.botConfig.leveling));
+
     const channelByOldId = new Map(template.channels.map((item) => [item.id, channels.get(item.id)]));
     for (const saved of template.embeds || []) {
         const target = channelByOldId.get(saved.channelId);
@@ -317,6 +371,7 @@ export async function applyServerTemplate(guild, template) {
         await target.send({ embeds: saved.embeds, components: saved.components });
         embedsSent++;
     }
+
     let onboardingRestored = false;
     if (template.onboarding && !template.onboarding.unavailable) {
         try {
@@ -330,5 +385,8 @@ export async function applyServerTemplate(guild, template) {
             onboardingRestored = true;
         } catch { /* Discord rejects onboarding until Community requirements are met */ }
     }
-    return { rolesCreated, rolesReused, channelsCreated, channelsReused, embedsSent, onboardingRestored };
+    return {
+        rolesCreated, rolesReused, channelsCreated, channelsReused, embedsSent, onboardingRestored,
+        channelsDeleted, rolesDeleted,
+    };
 }
