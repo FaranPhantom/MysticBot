@@ -73,20 +73,25 @@ export async function syncTemplateEmbeds(guild, template, suppliedChannels = nul
             continue;
         }
 
-        const marker = `MysticBot template:${template.id}:${definition.key}`;
-        const embed = buildTemplateEmbed(template, definition);
-        const recentMessages = await channel.messages.fetch({ limit: 100 });
-        const existing = recentMessages.find((message) =>
-            message.author.id === guild.client.user.id
-            && message.embeds.some((item) => item.footer?.text?.includes(marker)),
-        );
+        try {
+            const marker = `MysticBot template:${template.id}:${definition.key}`;
+            const embed = buildTemplateEmbed(template, definition);
+            const recentMessages = await channel.messages.fetch({ limit: 100 });
+            const existing = recentMessages.find((message) =>
+                message.author.id === guild.client.user.id
+                && message.embeds.some((item) => item.footer?.text?.includes(marker)),
+            );
 
-        if (existing) {
-            await existing.edit({ embeds: [embed] });
-            result.updated += 1;
-        } else {
-            await channel.send({ embeds: [embed] });
-            result.created += 1;
+            if (existing) {
+                await existing.edit({ embeds: [embed] });
+                result.updated += 1;
+            } else {
+                await channel.send({ embeds: [embed] });
+                result.created += 1;
+            }
+        } catch (error) {
+            result.skipped += 1;
+            result.failures.push(`${definition.key}: ${error.message}`);
         }
     }
 
