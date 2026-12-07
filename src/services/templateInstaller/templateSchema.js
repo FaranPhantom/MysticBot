@@ -5,7 +5,7 @@ const HEX_COLOR_PATTERN = /^#[0-9a-fA-F]{6}$/;
 
 const keySchema = z.string().regex(KEY_PATTERN, 'Use lowercase letters, numbers, underscores, or hyphens.');
 const assetPathSchema = z.string().min(1).max(240).refine((value) => {
-    if (value.includes('\\\\') || value.includes('\\0')) return false;
+    if (value.includes('\\') || value.includes('\0')) return false;
     if (value.startsWith('/') || /^[a-zA-Z]:/.test(value)) return false;
     const segments = value.split('/');
     return segments.every((segment) => segment && segment !== '.' && segment !== '..');
