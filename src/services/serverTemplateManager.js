@@ -240,7 +240,7 @@ export async function applyServerTemplate(guild, template) {
             });
             rolesCreated++;
         }
-        if (role.permissions.bitfield.toString() !== BigInt(0).toString() || definition.permissions?.length) {\n            await role.edit({ color: definition.color, hoist: definition.hoist, mentionable: definition.mentionable, permissions: definition.permissions });\n        }\n        roles.set(definition.id, role);
+        await role.edit({ color: definition.color, hoist: definition.hoist, mentionable: definition.mentionable, permissions: definition.permissions });\n        roles.set(definition.id, role);
     }
     const channels = new Map();
     const ordered = [...template.channels].sort((a, b) => {
