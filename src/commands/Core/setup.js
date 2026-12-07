@@ -97,6 +97,22 @@ function makeReadOnlyOverwrites(guild, roles, categoryVisibility) {
             overwrite.allow.push(PermissionFlagsBits.SendMessages);
         }
     }
+
+    const botMember = guild.members.me;
+    if (botMember) {
+        base.push({
+            id: botMember.id,
+            type: OverwriteType.Member,
+            allow: [
+                PermissionFlagsBits.ViewChannel,
+                PermissionFlagsBits.SendMessages,
+                PermissionFlagsBits.EmbedLinks,
+                PermissionFlagsBits.ReadMessageHistory,
+            ],
+            deny: [],
+        });
+    }
+
     return base;
 }
 
