@@ -430,10 +430,6 @@ export async function applyServerTemplate(guild, template) {
         if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, replaceIds(item)]));
         return value;
     };
-    if (template.botConfig.guildConfig) await db.set(`guild:${guild.id}:config`, replaceIds(template.botConfig.guildConfig));
-    if (template.botConfig.welcome) await db.set(`guild:${guild.id}:welcome`, replaceIds(template.botConfig.welcome));
-    if (template.botConfig.leveling) await db.set(`guild:${guild.id}:leveling:config`, replaceIds(template.botConfig.leveling));
-
     const channelByOldId = new Map(template.channels.map((item) => [item.id, channels.get(item.id)]));
     for (const saved of template.embeds || []) {
         const target = channelByOldId.get(saved.channelId);
@@ -442,6 +438,12 @@ export async function applyServerTemplate(guild, template) {
         if (saved.messageId && sent?.id) messageIds.set(saved.messageId, sent.id);
         embedsSent++;
     }
+
+    // Restore guild config after panel messages have been recreated so message IDs,
+    // including ticketPanelMessageId, can be remapped to the destination messages.
+    if (template.botConfig.guildConfig) await db.set(`guild:${guild.id}:config`, replaceIds(template.botConfig.guildConfig));
+    if (template.botConfig.welcome) await db.set(`guild:${guild.id}:welcome`, replaceIds(template.botConfig.welcome));
+    if (template.botConfig.leveling) await db.set(`guild:${guild.id}:leveling:config`, replaceIds(template.botConfig.leveling));
 
     let featureConfigsRestored = 0;
     let featureConfigsSkipped = 0;
