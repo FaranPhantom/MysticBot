@@ -1,4 +1,5 @@
 import { ChannelType, PermissionFlagsBits } from 'discord.js';
+import { GUILD_CONFIG_DEFAULTS } from './config/guildConfig.js';
 
 const PREFIX = (ownerId) => `mysticbot:server-templates:${ownerId}:`;
 const SLUG = /^[a-z0-9][a-z0-9_-]{0,39}$/;
@@ -288,7 +289,9 @@ export async function applyServerTemplate(guild, template) {
     }
 
     // Clear the supported per-guild MysticBot settings before restoring the template snapshot.
-    await db.delete(`guild:${guild.id}:config`);
+    // Do not delete the structured guild row: PostgreSQL uses it for other guild data.
+    // Reset the config safely to its validated defaults; the saved snapshot overwrites it below.
+    await db.set(`guild:${guild.id}:config`, safeJson(GUILD_CONFIG_DEFAULTS));
     await db.delete(`guild:${guild.id}:welcome`);
     await db.delete(`guild:${guild.id}:leveling:config`);
 
