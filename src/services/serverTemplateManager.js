@@ -82,7 +82,14 @@ async function captureFeatureConfigs(guild, db) {
         if (!isPortableFeatureConfigKey(key, guild.id)) continue;
         const value = await db.get(key, null);
         if (value === null || value === undefined) continue;
-        snapshots.push({ suffix: key.slice(prefix.length), value: safeJson(value) });
+
+        const suffix = key.slice(prefix.length);
+        // Join-to-Create's temporaryChannels are live member-owned rooms, not setup.
+        // Never copy them into another server's template.
+        const portableValue = suffix === 'jointocreate' && value && typeof value === 'object'
+            ? { ...value, temporaryChannels: {} }
+            : value;
+        snapshots.push({ suffix, value: safeJson(portableValue) });
     }
     return snapshots;
 }
@@ -466,7 +473,34 @@ export async function applyServerTemplate(guild, template) {
             }
             suffix = `applications:role:${newRoleId}:settings`;
         }
-        await db.set(`guild:${guild.id}:${suffix}`, replaceIds(saved.value));
+        let restoredValue = replaceIds(saved.value);
+        if (suffix === 'jointocreate') {
+            const sourceConfig = saved.value && typeof saved.value === 'object' ? saved.value : {};
+            const sourceOptions = sourceConfig.channelOptions && typeof sourceConfig.channelOptions === 'object'
+                ? sourceConfig.channelOptions
+                : {};
+            const remappedOptions = {};
+            for (const [oldChannelId, options] of Object.entries(sourceOptions)) {
+                const newChannelId = channelIds.get(oldChannelId);
+                if (!newChannelId) continue;
+                remappedOptions[newChannelId] = replaceIds(options);
+            }
+
+            const remappedTriggers = (Array.isArray(sourceConfig.triggerChannels) ? sourceConfig.triggerChannels : [])
+                .map((oldChannelId) => channelIds.get(oldChannelId))
+                .filter((newChannelId) => newChannelId && channels.has(template.channels.find((item) => channelIds.get(item.id) === newChannelId)?.id));
+
+            restoredValue = {
+                ...restoredValue,
+                enabled: Boolean(sourceConfig.enabled && remappedTriggers.length),
+                triggerChannels: remappedTriggers,
+                categoryId: sourceConfig.categoryId ? channelIds.get(sourceConfig.categoryId) || null : null,
+                channelOptions: remappedOptions,
+                // Live temporary rooms and their owners must never cross servers.
+                temporaryChannels: {},
+            };
+        }
+        await db.set(`guild:${guild.id}:${suffix}`, restoredValue);
         featureConfigsRestored++;
     }
 
