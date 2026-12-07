@@ -1,4 +1,4 @@
-import { ChannelType, PermissionFlagsBits, Routes } from 'discord.js';
+import { ChannelType, PermissionFlagsBits } from 'discord.js';
 
 const PREFIX = (ownerId) => `mysticbot:server-templates:${ownerId}:`;
 const SLUG = /^[a-z0-9][a-z0-9_-]{0,39}$/;
@@ -160,7 +160,44 @@ export async function updateServerTemplateDescription(client, ownerId, id, descr
     await getDb(client).set(PREFIX(ownerId) + id, template);
     return template;
 }
-export async function deleteServerTemplate(client, ownerId, id) {
+
+export async function modifyServerTemplate(client, ownerId, id, section, target, field, value) {
+    const template = await getServerTemplate(client, ownerId, id);
+    const cleanValue = String(value).trim();
+    if (!cleanValue) throw new Error('The new value cannot be empty.');
+    if (section === 'description') {
+        template.description = String(value).slice(0, 500);
+    } else if (section === 'channel') {
+        const channel = template.channels.find((item) => item.name.toLowerCase() === target.toLowerCase() || item.id === target);
+        if (!channel) throw new Error(`Channel "${target}" was not found in this template.`);
+        if (field === 'name') channel.name = cleanValue.slice(0, 100);
+        else if (field === 'topic' && [ChannelType.GuildText, ChannelType.GuildAnnouncement, ChannelType.GuildForum].includes(channel.type)) channel.topic = cleanValue.slice(0, 1024);
+        else throw new Error('Channel fields supported: name, topic (text, announcement, and forum channels).');
+    } else if (section === 'role') {
+        const role = template.roles.find((item) => item.name.toLowerCase() === target.toLowerCase() || item.id === target);
+        if (!role) throw new Error(`Role "${target}" was not found in this template.`);
+        if (field !== 'name') throw new Error('Role field supported: name.');
+        const previousName = role.name;
+        role.name = cleanValue.slice(0, 100);
+        for (const channel of template.channels) {
+            for (const overwrite of channel.permissionOverwrites) {
+                if (overwrite.role === previousName) overwrite.role = role.name;
+            }
+        }
+    } else if (section === 'embed') {
+        const embed = template.embeds.find((item) => item.key.toLowerCase() === target.toLowerCase());
+        if (!embed) throw new Error(`Embed "${target}" was not found in this template.`);
+        if (field === 'title') embed.title = cleanValue.slice(0, 256);
+        else if (field === 'description') embed.description = String(value).slice(0, 4000);
+        else throw new Error('Embed fields supported: title, description.');
+    } else {
+        throw new Error('Choose a supported section: description, channel, role, or embed.');
+    }
+    template.updatedAt = new Date().toISOString();
+    await getDb(client).set(PREFIX(ownerId) + id, template);
+    return template;
+}
+\nexport async function deleteServerTemplate(client, ownerId, id) {
     await getServerTemplate(client, ownerId, id);
     await getDb(client).delete(PREFIX(ownerId) + id);
 }
