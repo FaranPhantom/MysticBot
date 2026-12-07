@@ -4,60 +4,286 @@
   "version": "1.0.0",
   "description": "A starter gaming community layout with staff, community, voice, and support areas.",
   "roles": [
-    { "key": "owner", "name": "Owner", "color": "#E74C3C", "permissions": ["ManageGuild", "ManageChannels", "ManageRoles", "ViewAuditLog", "ManageMessages", "KickMembers", "BanMembers", "ModerateMembers"], "hoist": true },
-    { "key": "admin", "name": "Admin", "color": "#E67E22", "permissions": ["ManageChannels", "ManageRoles", "ViewAuditLog", "ManageMessages", "KickMembers", "BanMembers", "ModerateMembers"], "hoist": true },
-    { "key": "moderator", "name": "Moderator", "color": "#3498DB", "permissions": ["ManageRoles", "ViewAuditLog", "ManageMessages", "KickMembers", "BanMembers", "ModerateMembers"], "hoist": true },
-    { "key": "support", "name": "Support", "color": "#9B59B6", "permissions": ["ManageMessages"] },
-    { "key": "vip", "name": "VIP", "color": "#F1C40F" },
-    { "key": "gamer", "name": "Gamer", "color": "#2ECC71" },
-    { "key": "member", "name": "Member", "color": "#95A5A6" }
+    {
+      "key": "owner",
+      "name": "Owner",
+      "color": "#E74C3C",
+      "permissions": [
+        "ManageGuild",
+        "ManageChannels",
+        "ManageRoles",
+        "ViewAuditLog",
+        "ManageMessages",
+        "KickMembers",
+        "BanMembers",
+        "ModerateMembers"
+      ],
+      "hoist": true
+    },
+    {
+      "key": "admin",
+      "name": "Admin",
+      "color": "#E67E22",
+      "permissions": [
+        "ManageChannels",
+        "ManageRoles",
+        "ViewAuditLog",
+        "ManageMessages",
+        "KickMembers",
+        "BanMembers",
+        "ModerateMembers"
+      ],
+      "hoist": true
+    },
+    {
+      "key": "moderator",
+      "name": "Moderator",
+      "color": "#3498DB",
+      "permissions": [
+        "ManageRoles",
+        "ViewAuditLog",
+        "ManageMessages",
+        "KickMembers",
+        "BanMembers",
+        "ModerateMembers"
+      ],
+      "hoist": true
+    },
+    {
+      "key": "support",
+      "name": "Support",
+      "color": "#9B59B6",
+      "permissions": [
+        "ManageMessages"
+      ]
+    },
+    {
+      "key": "vip",
+      "name": "VIP",
+      "color": "#F1C40F"
+    },
+    {
+      "key": "gamer",
+      "name": "Gamer",
+      "color": "#2ECC71"
+    },
+    {
+      "key": "member",
+      "name": "Member",
+      "color": "#95A5A6"
+    }
   ],
   "categories": [
     {
-      "key": "start-here", "name": "📌 START HERE", "visibility": "public",
+      "key": "start-here",
+      "name": "📌 START HERE",
+      "visibility": "public",
       "channels": [
-        { "key": "rules", "name": "rules", "type": "text", "topic": "Read the community rules before chatting.", "readOnly": true },
-        { "key": "announcements", "name": "announcements", "type": "text", "topic": "Official server announcements.", "readOnly": true },
-        { "key": "welcome", "name": "welcome", "type": "text", "topic": "New member welcomes and introductions." }
+        {
+          "key": "rules",
+          "name": "rules",
+          "type": "text",
+          "topic": "Read the community rules before chatting.",
+          "readOnly": true
+        },
+        {
+          "key": "announcements",
+          "name": "announcements",
+          "type": "text",
+          "topic": "Official server announcements.",
+          "readOnly": true
+        },
+        {
+          "key": "welcome",
+          "name": "welcome",
+          "type": "text",
+          "topic": "New member welcomes and introductions."
+        }
       ]
     },
     {
-      "key": "community", "name": "💬 COMMUNITY", "visibility": "public",
+      "key": "community",
+      "name": "💬 COMMUNITY",
+      "visibility": "public",
       "channels": [
-        { "key": "general", "name": "general", "type": "text", "topic": "General community conversation." },
-        { "key": "introductions", "name": "introductions", "type": "text", "topic": "Introduce yourself to the community." },
-        { "key": "media", "name": "media", "type": "text", "topic": "Share screenshots, images, and videos." },
-        { "key": "bot-commands", "name": "bot-commands", "type": "text", "topic": "Use bot commands here." }
+        {
+          "key": "general",
+          "name": "general",
+          "type": "text",
+          "topic": "General community conversation."
+        },
+        {
+          "key": "introductions",
+          "name": "introductions",
+          "type": "text",
+          "topic": "Introduce yourself to the community."
+        },
+        {
+          "key": "media",
+          "name": "media",
+          "type": "text",
+          "topic": "Share screenshots, images, and videos."
+        },
+        {
+          "key": "bot-commands",
+          "name": "bot-commands",
+          "type": "text",
+          "topic": "Use bot commands here."
+        }
       ]
     },
     {
-      "key": "gaming", "name": "🎮 GAMING", "visibility": "public",
+      "key": "gaming",
+      "name": "🎮 GAMING",
+      "visibility": "public",
       "channels": [
-        { "key": "gaming-chat", "name": "gaming-chat", "type": "text", "topic": "Talk about games and gaming news." },
-        { "key": "looking-for-group", "name": "looking-for-group", "type": "text", "topic": "Find teammates and organize sessions." },
-        { "key": "clips-and-highlights", "name": "clips-and-highlights", "type": "text", "topic": "Share your best gaming moments." }
+        {
+          "key": "gaming-chat",
+          "name": "gaming-chat",
+          "type": "text",
+          "topic": "Talk about games and gaming news."
+        },
+        {
+          "key": "looking-for-group",
+          "name": "looking-for-group",
+          "type": "text",
+          "topic": "Find teammates and organize sessions."
+        },
+        {
+          "key": "clips-and-highlights",
+          "name": "clips-and-highlights",
+          "type": "text",
+          "topic": "Share your best gaming moments."
+        }
       ]
     },
     {
-      "key": "voice", "name": "🔊 VOICE", "visibility": "public",
+      "key": "voice",
+      "name": "🔊 VOICE",
+      "visibility": "public",
       "channels": [
-        { "key": "general-voice", "name": "General Voice", "type": "voice" },
-        { "key": "gaming-squad", "name": "Gaming Squad", "type": "voice" }
+        {
+          "key": "general-voice",
+          "name": "General Voice",
+          "type": "voice"
+        },
+        {
+          "key": "gaming-squad",
+          "name": "Gaming Squad",
+          "type": "voice"
+        }
       ]
     },
     {
-      "key": "support", "name": "🎫 SUPPORT", "visibility": "public",
+      "key": "support",
+      "name": "🎫 SUPPORT",
+      "visibility": "public",
       "channels": [
-        { "key": "open-a-ticket", "name": "open-a-ticket", "type": "text", "topic": "Support area. Ticket panel automation will be configured in a later module." }
+        {
+          "key": "open-a-ticket",
+          "name": "open-a-ticket",
+          "type": "text",
+          "topic": "Support area. Ticket panel automation will be configured in a later module."
+        }
       ]
     },
     {
-      "key": "staff", "name": "🛡️ STAFF", "visibility": "staff",
+      "key": "staff",
+      "name": "🛡️ STAFF",
+      "visibility": "staff",
       "channels": [
-        { "key": "staff-chat", "name": "staff-chat", "type": "text", "topic": "Private staff coordination." },
-        { "key": "mod-logs", "name": "mod-logs", "type": "text", "topic": "Private moderation and audit logs." }
+        {
+          "key": "staff-chat",
+          "name": "staff-chat",
+          "type": "text",
+          "topic": "Private staff coordination."
+        },
+        {
+          "key": "mod-logs",
+          "name": "mod-logs",
+          "type": "text",
+          "topic": "Private moderation and audit logs."
+        }
       ]
     }
   ],
-  "assets": {}
+  "assets": {},
+  "embeds": [
+    {
+      "key": "welcome",
+      "channel": "welcome",
+      "title": "Welcome to the Community! 🎮",
+      "description": "We're glad you're here! Introduce yourself, meet other players, and find your next gaming squad.",
+      "color": "#5865F2",
+      "footer": "Please read the rules before joining the conversation.",
+      "fields": [
+        {
+          "name": "👋 Get started",
+          "value": "Read **#rules**, then say hello in **#introductions**.",
+          "inline": false
+        },
+        {
+          "name": "🎯 Find your squad",
+          "value": "Visit **#looking-for-group** to find teammates.",
+          "inline": false
+        }
+      ],
+      "timestamp": true
+    },
+    {
+      "key": "rules",
+      "channel": "rules",
+      "title": "Community Rules 📜",
+      "description": "Help us keep this community friendly, safe, and fun for everyone.",
+      "color": "#F1C40F",
+      "fields": [
+        {
+          "name": "1. Be respectful",
+          "value": "Treat every member with respect. Harassment, hate speech, and personal attacks are not allowed.",
+          "inline": false
+        },
+        {
+          "name": "2. Keep it appropriate",
+          "value": "No NSFW, illegal, or otherwise harmful content.",
+          "inline": false
+        },
+        {
+          "name": "3. No spam",
+          "value": "Avoid flooding channels, excessive mentions, and unsolicited promotions.",
+          "inline": false
+        },
+        {
+          "name": "4. Use the right channels",
+          "value": "Keep conversations in their relevant channels and follow staff instructions.",
+          "inline": false
+        },
+        {
+          "name": "5. Play fair",
+          "value": "No cheating, malicious links, scams, or account theft attempts.",
+          "inline": false
+        }
+      ],
+      "footer": "By participating, you agree to follow the server rules."
+    },
+    {
+      "key": "support-info",
+      "channel": "open-a-ticket",
+      "title": "Need a Hand? 🛟",
+      "description": "If you need help, explain your issue clearly in this channel and a member of the staff team will assist you.",
+      "color": "#57F287",
+      "fields": [
+        {
+          "name": "Before asking",
+          "value": "Check the rules and pinned messages for answers to common questions.",
+          "inline": false
+        },
+        {
+          "name": "When contacting staff",
+          "value": "Include relevant details and never share passwords, private tokens, or sensitive account information.",
+          "inline": false
+        }
+      ],
+      "footer": "MysticBot · Community Support"
+    }
+  ]
 }
