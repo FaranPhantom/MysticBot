@@ -1,0 +1,110 @@
+{
+  "id": "gaming",
+  "name": "Gaming Community",
+  "version": "1.0.0",
+  "description": "A starter gaming community layout with staff, community, voice, and support areas.",
+  "roles": [
+    {
+      "key": "owner",
+      "name": "Server Owner",
+      "color": "#E74C3C",
+      "permissions": ["ManageGuild", "ManageChannels", "ManageRoles", "ViewAuditLog", "ManageMessages", "KickMembers", "BanMembers", "ModerateMembers"],
+      "hoist": true
+    },
+    {
+      "key": "admin",
+      "name": "Admin",
+      "color": "#E67E22",
+      "permissions": ["ManageGuild", "ManageChannels", "ManageRoles", "ViewAuditLog", "ManageMessages", "KickMembers", "BanMembers", "ModerateMembers"],
+      "hoist": true
+    },
+    {
+      "key": "moderator",
+      "name": "Moderator",
+      "color": "#3498DB",
+      "permissions": ["ViewAuditLog", "ManageMessages", "KickMembers", "BanMembers", "ModerateMembers"],
+      "hoist": true
+    },
+    {
+      "key": "support",
+      "name": "Support",
+      "color": "#9B59B6",
+      "permissions": ["ManageMessages"]
+    },
+    {
+      "key": "vip",
+      "name": "VIP",
+      "color": "#F1C40F"
+    },
+    {
+      "key": "gamer",
+      "name": "Gamer",
+      "color": "#2ECC71"
+    },
+    {
+      "key": "member",
+      "name": "Member",
+      "color": "#95A5A6"
+    }
+  ],
+  "categories": [
+    {
+      "key": "start-here",
+      "name": "📌 START HERE",
+      "visibility": "public",
+      "channels": [
+        { "key": "rules", "name": "rules", "type": "text", "topic": "Read the community rules before chatting.", "readOnly": true },
+        { "key": "announcements", "name": "announcements", "type": "text", "topic": "Official server announcements.", "readOnly": true },
+        { "key": "welcome", "name": "welcome", "type": "text", "topic": "New member welcomes and introductions." }
+      ]
+    },
+    {
+      "key": "community",
+      "name": "💬 COMMUNITY",
+      "visibility": "public",
+      "channels": [
+        { "key": "general", "name": "general", "type": "text", "topic": "General community conversation." },
+        { "key": "introductions", "name": "introductions", "type": "text", "topic": "Introduce yourself to the community." },
+        { "key": "media", "name": "media", "type": "text", "topic": "Share screenshots, images, and videos." },
+        { "key": "bot-commands", "name": "bot-commands", "type": "text", "topic": "Use bot commands here." }
+      ]
+    },
+    {
+      "key": "gaming",
+      "name": "🎮 GAMING",
+      "visibility": "public",
+      "channels": [
+        { "key": "gaming-chat", "name": "gaming-chat", "type": "text", "topic": "Talk about games and gaming news." },
+        { "key": "looking-for-group", "name": "looking-for-group", "type": "text", "topic": "Find teammates and organize sessions." },
+        { "key": "clips-and-highlights", "name": "clips-and-highlights", "type": "text", "topic": "Share your best gaming moments." }
+      ]
+    },
+    {
+      "key": "voice",
+      "name": "🔊 VOICE",
+      "visibility": "public",
+      "channels": [
+        { "key": "general-voice", "name": "General Voice", "type": "voice" },
+        { "key": "gaming-squad", "name": "Gaming Squad", "type": "voice" }
+      ]
+    },
+    {
+      "key": "support",
+      "name": "🎫 SUPPORT",
+      "visibility": "public",
+      "channels": [
+        { "key": "open-a-ticket", "name": "open-a-ticket", "type": "text", "topic": "Support area. Ticket panel automation will be configured in a later module." }
+      ]
+    },
+    {
+      "key": "staff",
+      "name": "🛡️ STAFF",
+      "visibility": "staff",
+      "channels": [
+        { "key": "staff-chat", "name": "staff-chat", "type": "text", "topic": "Private staff coordination." },
+        { "key": "mod-logs", "name": "mod-logs", "type": "text", "topic": "Private moderation and audit logs." }
+      ]
+    }
+  ],
+  "assets": {}
+}
