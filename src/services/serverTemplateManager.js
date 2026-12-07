@@ -60,6 +60,32 @@ function serializeChannel(channel, guild) {
     }
     return common;
 }
+// Only portable feature configuration is included. Member records, active tickets,
+ // warnings, economy balances, birthdays, applications, and other runtime/user data stay behind.
+function isPortableFeatureConfigKey(key, guildId) {
+    const prefix = `guild:${guildId}:`;
+    if (!key.startsWith(prefix)) return false;
+    const suffix = key.slice(prefix.length);
+    return suffix === 'applications:roles'
+        || suffix === 'applications:settings'
+        || suffix === 'jointocreate'
+        || suffix === 'jointocreate:channels'
+        || suffix === 'counters'
+        || /^applications:role:[^:]+:settings$/.test(suffix)
+        || /^reaction_roles:[^:]+$/.test(suffix);
+}
+async function captureFeatureConfigs(guild, db) {
+    const prefix = `guild:${guild.id}:`;
+    const keys = await db.list(prefix);
+    const snapshots = [];
+    for (const key of keys) {
+        if (!isPortableFeatureConfigKey(key, guild.id)) continue;
+        const value = await db.get(key, null);
+        if (value === null || value === undefined) continue;
+        snapshots.push({ suffix: key.slice(prefix.length), value: safeJson(value) });
+    }
+    return snapshots;
+}
 async function captureBotEmbeds(guild) {
     const saved = [];
     for (const channel of guild.channels.cache.values()) {
@@ -70,6 +96,7 @@ async function captureBotEmbeds(guild) {
                 if (message.author.id !== guild.client.user.id || !message.embeds.length) continue;
                 saved.push({
                     channelId: channel.id,
+                    messageId: message.id,
                     embeds: message.embeds.map((embed) => embed.toJSON()),
                     components: message.components
                         .map((row) => row.toJSON())
@@ -125,18 +152,21 @@ export async function saveServerTemplate(guild, ownerId, name, description = '')
     const guildConfig = await db.get(`guild:${guild.id}:config`, null);
     const welcome = await db.get(`guild:${guild.id}:welcome`, null);
     const leveling = await db.get(`guild:${guild.id}:leveling:config`, null);
+    const featureConfigs = await captureFeatureConfigs(guild, db);
     const onboarding = await captureOnboarding(guild);
     const embeds = await captureBotEmbeds(guild);
     const snapshot = {
         schemaVersion: 1, id, name: String(name).trim(), description: String(description).slice(0, 500),
         ownerId, sourceGuild: { name: guild.name, id: guild.id },
         createdAt: existing?.createdAt || new Date().toISOString(), updatedAt: new Date().toISOString(),
-        roles, channels, botConfig: { guildConfig, welcome, leveling },
+        roles, channels, botConfig: { guildConfig, welcome, leveling, featureConfigs },
         onboarding, embeds,
         limitations: [
             'Member-specific channel permission overwrites are not portable and were omitted.',
             'External bot settings are not readable unless the external bot exposes an integration API.',
             'Messages other than bot-authored embeds, member data, and server ownership are not copied.',
+            'Only portable feature configuration is copied. Member records, active tickets, warnings, economy balances, birthdays, and application submissions are not copied.',
+            'Reaction-role panels are restored only when their source bot message was captured as an embed; otherwise their panel configuration is skipped.',
             'Application commands are supplied by the MysticBot application; server-specific command permissions need a separate restore step.',
         ],
     };
@@ -286,6 +316,10 @@ export async function applyServerTemplate(guild, template) {
     await db.set(`guild:${guild.id}:config`, safeJson(GUILD_CONFIG_DEFAULTS));
     await db.delete(`guild:${guild.id}:welcome`);
     await db.delete(`guild:${guild.id}:leveling:config`);
+    const existingFeatureKeys = await db.list(`guild:${guild.id}:`);
+    for (const key of existingFeatureKeys) {
+        if (isPortableFeatureConfigKey(key, guild.id)) await db.delete(key);
+    }
 
     await guild.roles.fetch();
     const roles = new Map();
@@ -381,8 +415,9 @@ export async function applyServerTemplate(guild, template) {
     }
 
     const { roleIds, channelIds } = buildIdMaps(template, guild, roles, channels);
+    const messageIds = new Map();
     const replaceIds = (value) => {
-        if (typeof value === 'string') return channelIds.get(value) || roleIds.get(value) || value;
+        if (typeof value === 'string') return channelIds.get(value) || roleIds.get(value) || messageIds.get(value) || value;
         if (Array.isArray(value)) return value.map(replaceIds);
         if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, replaceIds(item)]));
         return value;
@@ -395,8 +430,34 @@ export async function applyServerTemplate(guild, template) {
     for (const saved of template.embeds || []) {
         const target = channelByOldId.get(saved.channelId);
         if (!target?.isTextBased()) continue;
-        await target.send({ embeds: saved.embeds, components: saved.components });
+        const sent = await target.send({ embeds: saved.embeds, components: saved.components });
+        if (saved.messageId && sent?.id) messageIds.set(saved.messageId, sent.id);
         embedsSent++;
+    }
+
+    let featureConfigsRestored = 0;
+    let featureConfigsSkipped = 0;
+    for (const saved of template.botConfig.featureConfigs || []) {
+        let suffix = saved.suffix;
+        const reactionMatch = suffix.match(/^reaction_roles:([^:]+)$/);
+        const applicationRoleMatch = suffix.match(/^applications:role:([^:]+):settings$/);
+        if (reactionMatch) {
+            const newMessageId = messageIds.get(reactionMatch[1]);
+            if (!newMessageId) {
+                featureConfigsSkipped++;
+                continue;
+            }
+            suffix = `reaction_roles:${newMessageId}`;
+        } else if (applicationRoleMatch) {
+            const newRoleId = roleIds.get(applicationRoleMatch[1]);
+            if (!newRoleId) {
+                featureConfigsSkipped++;
+                continue;
+            }
+            suffix = `applications:role:${newRoleId}:settings`;
+        }
+        await db.set(`guild:${guild.id}:${suffix}`, replaceIds(saved.value));
+        featureConfigsRestored++;
     }
 
     let onboardingRestored = false;
@@ -414,6 +475,6 @@ export async function applyServerTemplate(guild, template) {
     }
     return {
         rolesCreated, rolesReused, channelsCreated, channelsReused, embedsSent, onboardingRestored,
-        channelsDeleted, rolesDeleted,
+        channelsDeleted, rolesDeleted, featureConfigsRestored, featureConfigsSkipped,
     };
 }
