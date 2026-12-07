@@ -28,6 +28,36 @@ const channelSchema = z.object({
     readOnly: z.boolean().default(false),
 }).strict();
 
+const httpUrlSchema = z.string().url().refine((value) => {
+    try {
+        return ['http:', 'https:'].includes(new URL(value).protocol);
+    } catch {
+        return false;
+    }
+}, 'Use a valid HTTP or HTTPS URL.');
+
+const embedFieldSchema = z.object({
+    name: z.string().trim().min(1).max(256),
+    value: z.string().trim().min(1).max(1024),
+    inline: z.boolean().default(false),
+}).strict();
+
+const embedSchema = z.object({
+    key: keySchema,
+    channel: keySchema,
+    title: z.string().trim().max(256).optional(),
+    description: z.string().max(4096).optional(),
+    color: z.string().regex(HEX_COLOR_PATTERN).default('#5865F2'),
+    author: z.string().trim().max(256).optional(),
+    footer: z.string().trim().max(2048).optional(),
+    thumbnailUrl: httpUrlSchema.optional(),
+    imageUrl: httpUrlSchema.optional(),
+    fields: z.array(embedFieldSchema).max(25).default([]),
+    timestamp: z.boolean().default(false),
+}).strict().refine((embed) => Boolean(embed.title || embed.description || embed.fields.length), {
+    message: 'An embed needs a title, description, or at least one field.',
+});
+
 const categorySchema = z.object({
     key: keySchema,
     name: z.string().trim().min(1).max(100),
@@ -42,6 +72,7 @@ export const templateDefinitionSchema = z.object({
     description: z.string().trim().max(500).default(''),
     roles: z.array(roleSchema),
     categories: z.array(categorySchema).min(1),
+    embeds: z.array(embedSchema).default([]),
     assets: z.record(z.string().regex(KEY_PATTERN), assetPathSchema).default({}),
 }).strict().superRefine((template, context) => {
     const checkUnique = (items, getKey, label, path) => {
@@ -61,6 +92,18 @@ export const templateDefinitionSchema = z.object({
 
     checkUnique(template.roles, (role) => role.key, 'role key', ['roles']);
     checkUnique(template.categories, (category) => category.key, 'category key', ['categories']);
+    checkUnique(template.embeds, (embed) => embed.key, 'embed key', ['embeds']);
+
+    const channelKeys = new Set(template.categories.flatMap((category) => category.channels.map((channel) => channel.key)));
+    template.embeds.forEach((embed, index) => {
+        if (!channelKeys.has(embed.channel)) {
+            context.addIssue({
+                code: z.ZodIssueCode.custom,
+                path: ['embeds', index, 'channel'],
+                message: `Embed references unknown channel key: ${embed.channel}`,
+            });
+        }
+    });
 
     const allChannels = template.categories.flatMap((category) => category.channels);
     checkUnique(allChannels, (channel) => channel.key, 'channel key', ['categories']);
