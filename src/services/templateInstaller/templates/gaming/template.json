@@ -55,7 +55,7 @@
       "channels": [
         { "key": "rules", "name": "rules", "type": "text", "topic": "Read the community rules before chatting.", "readOnly": true },
         { "key": "announcements", "name": "announcements", "type": "text", "topic": "Official server announcements.", "readOnly": true },
-        { "key": "welcome", "name": "welcome", "type": "text", "topic": "New member welcomes and introductions." }
+        { "key": "welcome", "name": "welcome", "type": "text", "topic": "New member welcomes and introductions." "readOnly": true },
       ]
     },
     {
