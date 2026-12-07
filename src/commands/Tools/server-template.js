@@ -49,6 +49,7 @@ export default {
                         { name: 'Roles', value: String(template.roles.length), inline: true },
                         { name: 'Channels', value: String(template.channels.length), inline: true },
                         { name: 'Bot embeds', value: String(template.embeds.length), inline: true },
+                        { name: 'Feature configs', value: String(template.botConfig.featureConfigs?.length || 0), inline: true },
                         { name: 'Onboarding', value: template.onboarding?.unavailable ? 'Could not read' : 'Captured', inline: true },
                     )
                     .setFooter({ text: 'Use /template apply in another server to restore it.' })] });
@@ -85,7 +86,8 @@ export default {
                         { name: 'Saved embeds', value: String(template.embeds.length), inline: true },
                         { name: 'What is preserved', value: '@everyone, MysticBot and other Discord-managed/integration roles, server members, and server ownership.' },
                         { name: 'Before continuing', value: 'Move the MysticBot bot role above every normal role. The bot cannot move its own managed role. Make sure this server has no channels or roles you need to keep.' },
-                        { name: 'Settings', value: 'Supported MysticBot guild, welcome, and leveling settings are cleared first, then restored from the template. Unsupported Discord settings and external bot settings are not reset.' },
+                        { name: 'MysticBot features', value: `The template includes ${template.botConfig.featureConfigs?.length || 0} additional feature configuration records, plus guild, welcome, and leveling settings. Only supported configuration is copied; member progress and activity records are excluded.` },
+                        { name: 'Settings scope', value: 'Supported feature setup is cleared and restored. External bot settings, user data, active tickets, warnings, economy balances, birthdays, and application submissions are not copied.' },
                     );
                 const row = new ActionRowBuilder().addComponents(
                     new ButtonBuilder().setCustomId(`template-apply-confirm:${interaction.id}`).setLabel('Apply template').setStyle(ButtonStyle.Danger),
@@ -109,6 +111,7 @@ export default {
                             { name: 'Roles', value: `Deleted ${result.rolesDeleted} · Created ${result.rolesCreated}`, inline: true },
                             { name: 'Channels', value: `Deleted ${result.channelsDeleted} · Created ${result.channelsCreated}`, inline: true },
                             { name: 'Embeds posted', value: String(result.embedsSent), inline: true },
+                            { name: 'Feature configs', value: `Restored ${result.featureConfigsRestored} · Skipped ${result.featureConfigsSkipped}`, inline: true },
                             { name: 'Community onboarding', value: result.onboardingRestored ? 'Restored' : 'Not restored (check Community setup requirements/API access).' },
                         );
                     return interaction.editReply({ embeds: [embed], components: [] });
