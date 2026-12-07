@@ -17,14 +17,6 @@ function getDb(client) {
     if (!client.db?.get || !client.db?.set || !client.db?.list || !client.db?.delete) {
         throw new Error('MysticBot database is unavailable.');
     }
-    const status = client.db.getStatus?.();
-    if (status?.isDegraded) {
-        throw new Error(
-            'Template storage is currently temporary because PostgreSQL is unavailable. '
-            + 'Your templates cannot be saved safely until PostgreSQL is connected. '
-            + 'Check the startup log for “DATABASE RUNNING IN DEGRADED MODE”, configure POSTGRES_URL (or DATABASE_URL), then restart MysticBot.'
-        );
-    }
     return client.db;
 }
 function roleRef(role) {
