@@ -1,4 +1,4 @@
-import { Events, EmbedBuilder, PermissionFlagsBits } from 'discord.js';
+import { Events, EmbedBuilder, PermissionFlagsBits, AttachmentBuilder } from 'discord.js';
 import { getColor, botConfig } from '../config/bot.js';
 import { getGuildConfig } from '../services/config/guildConfig.js';
 import { getWelcomeConfig } from '../utils/database.js';
@@ -7,6 +7,7 @@ import { logEvent, EVENT_TYPES } from '../services/loggingService.js';
 import { getServerCounters, updateCounter } from '../services/serverstatsService.js';
 import { setBirthday as dbSetBirthday } from '../utils/database.js';
 import { logger } from '../utils/logger.js';
+import { generateWelcomeBanner } from '../services/welcomeBannerService.js';
 
 export default {
   name: Events.GuildMemberAdd,
@@ -64,15 +65,27 @@ export default {
                         .setTimestamp()
                         .setFooter({ text: embedFooter });
                     
-                    if (welcomeConfig.welcomeImage) {
-                        embed.setImage(welcomeConfig.welcomeImage);
-                    } else if (welcomeConfig.welcomeEmbed?.image?.url) {
-                        embed.setImage(welcomeConfig.welcomeEmbed.image.url);
+                    let bannerAttachment = null;
+                    try {
+                        const bannerBuffer = await generateWelcomeBanner(member, welcomeConfig);
+                        bannerAttachment = new AttachmentBuilder(bannerBuffer, { name: 'welcome-banner.png' });
+                        embed.setImage('attachment://welcome-banner.png');
+                    } catch (bannerError) {
+                        logger.warn(`Could not generate welcome banner for guild ${guild.id}; using configured image fallback.`, {
+                            error: bannerError.message,
+                            guildId: guild.id,
+                        });
+                        if (welcomeConfig.welcomeImage) {
+                            embed.setImage(welcomeConfig.welcomeImage);
+                        } else if (welcomeConfig.welcomeEmbed?.image?.url) {
+                            embed.setImage(welcomeConfig.welcomeEmbed.image.url);
+                        }
                     }
-                    
-                    await channel.send({ 
+
+                    await channel.send({
                         content: messageContent,
-                        embeds: [embed] 
+                        embeds: [embed],
+                        files: bannerAttachment ? [bannerAttachment] : [],
                     });
                 }
             }
