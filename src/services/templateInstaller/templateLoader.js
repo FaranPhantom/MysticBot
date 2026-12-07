@@ -43,7 +43,7 @@ function resolveAssetPath(templateDirectory, relativeAssetPath) {
     if (
         path.isAbsolute(relativeAssetPath)
         || /^[a-zA-Z]:/.test(relativeAssetPath)
-        || relativeAssetPath.includes('\\\\')
+        || relativeAssetPath.includes('\\')
         || segments.some((segment) => !segment || segment === '.' || segment === '..')
     ) {
         throw new TypeError('Asset path must be a safe relative path inside its template folder.');
