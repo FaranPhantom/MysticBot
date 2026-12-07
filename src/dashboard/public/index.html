@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#0b0d14">
+  <title>MysticBot Dashboard</title>
+  <link rel="stylesheet" href="/dashboard/styles.css">
+</head>
+<body>
+  <main id="login-view" class="login-wrap">
+    <div class="login-card">
+      <div class="brand-mark">M</div>
+      <p class="eyebrow">MYSTICBOT CONTROL CENTER</p>
+      <h1>Manage your community<br><span>with less effort.</span></h1>
+      <p class="muted">A simpler way to configure and manage your Discord server.</p>
+      <a class="primary-btn" href="/auth/discord">Continue with Discord <span>↗</span></a>
+      <p class="fine">Sign in securely with your Discord account.</p>
+    </div>
+  </main>
+
+  <div id="app-view" class="app-shell hidden">
+    <aside class="sidebar">
+      <a class="brand" href="/dashboard/"><span class="brand-mark small">M</span><span>MysticBot<small>CONTROL CENTER</small></span></a>
+      <div class="side-label">WORKSPACE</div>
+      <label class="server-label" for="server-select">YOUR SERVER</label>
+      <select id="server-select"><option value="">Loading servers…</option></select>
+      <nav>
+        <a class="nav-item active" href="#" data-page="overview"><span>▦</span> Overview</a>
+        <div class="side-label spaced">CONFIGURATION</div>
+        <a class="nav-item disabled" href="#"><span>◇</span> Moderation <em>SOON</em></a>
+        <a class="nav-item disabled" href="#"><span>✉</span> Welcome <em>SOON</em></a>
+        <a class="nav-item disabled" href="#"><span>▤</span> Tickets <em>SOON</em></a>
+        <a class="nav-item disabled" href="#"><span>↗</span> Leveling <em>SOON</em></a>
+        <a class="nav-item disabled" href="#"><span>☷</span> Logging <em>SOON</em></a>
+        <a class="nav-item disabled" href="#"><span>♧</span> Reaction Roles <em>SOON</em></a>
+      </nav>
+      <div class="sidebar-bottom"><span class="online-dot"></span> MysticBot services <b>Online</b></div>
+    </aside>
+    <section class="main-area">
+      <header class="topbar">
+        <div><p class="eyebrow">SERVER MANAGEMENT</p><h2 id="page-title">Overview</h2></div>
+        <div class="profile"><img id="avatar" alt=""><span id="username">Discord user</span><button id="logout" class="ghost-btn">Sign out</button></div>
+      </header>
+      <div id="content" class="content">
+        <div class="welcome-row"><div><h1 id="welcome-title">Welcome back</h1><p class="muted">Here’s what’s happening with your server.</p></div><span class="status-pill"><i></i> Bot operational</span></div>
+        <div id="empty-state" class="empty-state hidden"><div class="empty-icon">◎</div><h3>Select a server</h3><p>Choose a Discord server you manage from the selector on the left.</p></div>
+        <div id="overview-content" class="hidden">
+          <div class="stat-grid">
+            <article class="stat-card"><span class="stat-label">SERVER MEMBERS</span><strong id="member-count">—</strong><small>Current member count</small></article>
+            <article class="stat-card"><span class="stat-label">BOT STATUS</span><strong class="green-text">Online</strong><small>Connected to Discord</small></article>
+            <article class="stat-card"><span class="stat-label">GATEWAY LATENCY</span><strong id="ping">—</strong><small>Discord connection latency</small></article>
+            <article class="stat-card"><span class="stat-label">AVAILABLE COMMANDS</span><strong id="command-count">—</strong><small>Loaded by MysticBot</small></article>
+          </div>
+          <div class="section-heading"><div><h3>Manage your server</h3><p class="muted">Choose a module to configure your community.</p></div></div>
+          <div id="module-grid" class="module-grid"></div>
+        </div>
+        <div id="notice" class="notice hidden"></div>
+      </div>
+      <footer>© <span id="year"></span> MysticBot <span>•</span> Customer Dashboard</footer>
+    </section>
+  </div>
+  <script src="/dashboard/app.js" defer></script>
+</body>
+</html>
