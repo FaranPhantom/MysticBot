@@ -49,8 +49,21 @@ export default {
                 const canEmbed = permissions.has(PermissionFlagsBits.EmbedLinks);
 
                 if (!canEmbed) {
+                    let bannerFile = [];
+                    if (permissions.has(PermissionFlagsBits.AttachFiles)) {
+                        try {
+                            const bannerBuffer = await generateWelcomeBanner(member, welcomeConfig);
+                            bannerFile = [new AttachmentBuilder(bannerBuffer, { name: 'welcome-banner.png' })];
+                        } catch (bannerError) {
+                            logger.warn(`Could not generate welcome banner for guild ${guild.id}.`, {
+                                error: bannerError.message,
+                                guildId: guild.id,
+                            });
+                        }
+                    }
                     await channel.send({
-                        content: messageContent || welcomeMessage
+                        content: messageContent ? `${messageContent} ${welcomeMessage}` : welcomeMessage,
+                        files: bannerFile,
                     });
                 } else {
                     const embed = new EmbedBuilder()
