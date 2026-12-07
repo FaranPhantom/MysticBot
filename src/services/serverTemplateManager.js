@@ -222,9 +222,21 @@ function mapOverwrite(definition, guild, roleIds) {
     return { id, allow: definition.allow, deny: definition.deny };
 }
 export async function applyServerTemplate(guild, template) {
-    const me = guild.members.me || await guild.members.fetchMe();
-    if (!me.permissions.has(PermissionFlagsBits.ManageRoles | PermissionFlagsBits.ManageChannels | PermissionFlagsBits.ManageGuild)) {
-        throw new Error('MysticBot needs Manage Roles, Manage Channels, and Manage Server permissions.');
+    // Always refresh the bot member so recently granted role permissions are reflected.
+    const me = await guild.members.fetchMe({ force: true });
+    const requiredPermissions = [
+        ['Manage Roles', PermissionFlagsBits.ManageRoles],
+        ['Manage Channels', PermissionFlagsBits.ManageChannels],
+        ['Manage Server', PermissionFlagsBits.ManageGuild],
+    ];
+    const missingPermissions = requiredPermissions
+        .filter(([, permission]) => !me.permissions.has(permission))
+        .map(([name]) => name);
+    if (missingPermissions.length) {
+        throw new Error(
+            `MysticBot is missing these effective permissions in **${guild.name}**: ${missingPermissions.join(', ')}. `
+            + 'Please grant Administrator to the MysticBot bot role (not just your own account), then try again.'
+        );
     }
     await guild.roles.fetch();
     await guild.channels.fetch();
