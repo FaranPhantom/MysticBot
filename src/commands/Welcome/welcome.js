@@ -17,7 +17,7 @@ export default {
                 .setDescription('Set up the welcome message')
                 .addChannelOption(option =>
                     option.setName('channel')
-                        .setDescription('The channel to send welcome messages to')
+                        .setDescription('The channel where generated welcome banners and greetings are sent')
                         .addChannelTypes(ChannelType.GuildText)
                         .setRequired(true))
                 .addStringOption(option =>
@@ -26,7 +26,7 @@ export default {
                         .setRequired(true))
                 .addStringOption(option =>
                     option.setName('image')
-                        .setDescription('URL of the image to include in the welcome message')
+                        .setDescription('Optional background image URL for the generated welcome banner')
                         .setRequired(false))
                 .addBooleanOption(option =>
                     option.setName('ping')
