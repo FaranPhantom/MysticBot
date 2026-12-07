@@ -6,7 +6,7 @@
   "roles": [
     {
       "key": "owner",
-      "name": "Server Owner",
+      "name": "Owner",
       "color": "#E74C3C",
       "permissions": ["ManageGuild", "ManageChannels", "ManageRoles", "ViewAuditLog", "ManageMessages", "KickMembers", "BanMembers", "ModerateMembers"],
       "hoist": true
@@ -15,14 +15,14 @@
       "key": "admin",
       "name": "Admin",
       "color": "#E67E22",
-      "permissions": ["ManageGuild", "ManageChannels", "ManageRoles", "ViewAuditLog", "ManageMessages", "KickMembers", "BanMembers", "ModerateMembers"],
+      "permissions": ["ManageChannels", "ManageRoles", "ViewAuditLog", "ManageMessages", "KickMembers", "BanMembers", "ModerateMembers"],
       "hoist": true
     },
     {
       "key": "moderator",
       "name": "Moderator",
       "color": "#3498DB",
-      "permissions": ["ViewAuditLog", "ManageMessages", "KickMembers", "BanMembers", "ModerateMembers"],
+      "permissions": ["ManageRoles", "ViewAuditLog", "ManageMessages", "KickMembers", "BanMembers", "ModerateMembers"],
       "hoist": true
     },
     {
