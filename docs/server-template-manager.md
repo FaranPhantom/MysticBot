@@ -22,6 +22,7 @@ For `modify`:
 - Non-managed roles, their names, colors, permissions, hoist and mentionable settings.
 - Categories and supported channels, topics, slowmode, voice settings and role-based permission overwrites.
 - MysticBot guild configuration, welcome configuration and leveling configuration.
+- Supported feature setup records: application roles/settings, per-role application settings, Join-to-Create configuration and channel mappings, server counter configuration, and reaction-role panel configuration when its source bot embed message was captured.
 - MysticBot-authored embeds found in the most recent 100 messages per accessible text channel.
 - Discord Community Onboarding payload, when the bot can read it.
 
@@ -32,6 +33,7 @@ For `modify`:
 - Destination IDs are remapped to the newly created/reused roles and channels.
 - Community Onboarding restore is best-effort. The destination server must meet Discord's Community/Onboarding requirements; Discord can reject a payload that is invalid for that server.
 - Member-specific permission overwrites, messages from other users, member data, threads, server ownership, and private settings from external bots are not copied.
+- Feature configuration snapshots deliberately exclude member progress and activity records, including active tickets, warnings, economy balances, birthdays, and application submissions. Reaction-role records are restored only when the related bot-authored embed message was captured and recreated; otherwise that record is skipped.
 - Only MysticBot-authored embeds from the most recent 100 messages in each accessible text channel are captured. Only link-style buttons are preserved; interactive custom-ID buttons need their own destination handlers.
 - MysticBot slash commands are registered by the MysticBot application, not copied per server. Per-server command permissions and command-specific settings are not yet included in this first implementation.
 - The snapshot stores configuration, not the bot's secret tokens or credentials.
@@ -43,4 +45,4 @@ Templates are stored under `mysticbot:server-templates:<creator-user-id>:<templa
 
 ## Clean replacement scope
 
-The apply operation resets the supported MysticBot guild configuration to validated defaults (without deleting the underlying PostgreSQL guild record), clears welcome and leveling configuration, then restores those keys from the snapshot when present. It also attempts to restore captured Community Onboarding. It does not reset every possible Discord server setting, external bot configuration, member-specific data, or Discord-managed integrations. If onboarding is unavailable in the saved template or Discord rejects the payload, existing onboarding settings may remain unchanged.
+The apply operation resets the supported MysticBot guild configuration to validated defaults (without deleting the underlying PostgreSQL guild record), clears welcome, leveling, and the supported portable feature configuration keys, then restores those settings from the snapshot when present. The portable feature-key allowlist is intentionally narrow so user/activity records are not transferred. It also attempts to restore captured Community Onboarding. It does not reset every possible Discord server setting, external bot configuration, member-specific data, or Discord-managed integrations. If onboarding is unavailable in the saved template or Discord rejects the payload, existing onboarding settings may remain unchanged.
