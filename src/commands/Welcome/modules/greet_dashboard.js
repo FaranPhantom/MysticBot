@@ -94,8 +94,8 @@ function buildSelectMenu(guildId) {
                 .setValue('welcome_message')
                 .setEmoji('💬'),
             new StringSelectMenuOptionBuilder()
-                .setLabel('Welcome Image')
-                .setDescription('Set the image for welcome messages')
+                .setLabel('Welcome Banner Background')
+                .setDescription('Choose the background image used behind each member’s generated banner')
                 .setValue('welcome_image')
                 .setEmoji('🖼️'),
             new StringSelectMenuOptionBuilder()
