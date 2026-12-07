@@ -86,7 +86,7 @@ export default {
                         { name: 'Saved embeds', value: String(template.embeds.length), inline: true },
                         { name: 'What is preserved', value: '@everyone, MysticBot and other Discord-managed/integration roles, server members, and server ownership.' },
                         { name: 'Before continuing', value: 'Move the MysticBot bot role above every normal role. The bot cannot move its own managed role. Make sure this server has no channels or roles you need to keep.' },
-                        { name: 'MysticBot features', value: `The template includes ${template.botConfig.featureConfigs?.length || 0} additional feature configuration records, plus guild, welcome, and leveling settings. Only supported configuration is copied; member progress and activity records are excluded.` },
+                        { name: 'MysticBot features', value: `The template includes ${template.botConfig.featureConfigs?.length || 0} additional feature configuration records, plus guild, welcome, leveling, and ticket-system setup. The ticket panel button is restored; ticket conversations and member activity records are excluded.` },
                         { name: 'Settings scope', value: 'Supported feature setup is cleared and restored. External bot settings, user data, active tickets, warnings, economy balances, birthdays, and application submissions are not copied.' },
                     );
                 const row = new ActionRowBuilder().addComponents(
