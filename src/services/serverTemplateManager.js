@@ -204,7 +204,7 @@ export async function modifyServerTemplate(client, ownerId, id, section, target,
 function buildIdMaps(template, guild, roles, channels) {
     const roleIds = new Map();
     for (const oldRole of template.roles) {
-        const role = roles.get(oldRole.name);
+        const role = roles.get(oldRole.id);
         if (role) roleIds.set(oldRole.id, role.id);
     }
     const channelIds = new Map();
@@ -240,7 +240,7 @@ export async function applyServerTemplate(guild, template) {
             });
             rolesCreated++;
         }
-        roles.set(definition.id, role);
+        if (role.permissions.bitfield.toString() !== BigInt(0).toString() || definition.permissions?.length) {\n            await role.edit({ color: definition.color, hoist: definition.hoist, mentionable: definition.mentionable, permissions: definition.permissions });\n        }\n        roles.set(definition.id, role);
     }
     const channels = new Map();
     const ordered = [...template.channels].sort((a, b) => {
@@ -271,7 +271,7 @@ export async function applyServerTemplate(guild, template) {
         if (definition.defaultThreadRateLimitPerUser) options.defaultThreadRateLimitPerUser = definition.defaultThreadRateLimitPerUser;
         if (channel) {
             channelsReused++;
-            if (definition.type !== ChannelType.GuildCategory) await channel.edit({ ...options, parent: channels.get(definition.parentId)?.id || null });
+            if (definition.type !== ChannelType.GuildCategory) {\n                const { type: _type, ...editOptions } = options;\n                await channel.edit({ ...editOptions, parent: channels.get(definition.parentId)?.id || null });\n            }
             else await channel.permissionOverwrites.set(overwrites);
         } else {
             channel = await guild.channels.create({
