@@ -8,17 +8,8 @@ import {
 } from 'discord.js';
 import { patchGuildConfig } from '../../services/config/guildConfig.js';
 import { saveLevelingConfig } from '../../services/leveling/leveling.js';
+import { loadTemplate } from '../../services/templateInstaller/templateLoader.js';
 import { logger } from '../../utils/logger.js';
-
-const ROLE_DEFINITIONS = [
-    { key: 'owner', name: 'Server Owner', color: 0xE74C3C, permissions: ['ManageGuild', 'ManageChannels', 'ManageRoles', 'ViewAuditLog', 'ManageMessages', 'KickMembers', 'BanMembers', 'ModerateMembers'] },
-    { key: 'admin', name: 'Admin', color: 0xE67E22, permissions: ['ManageGuild', 'ManageChannels', 'ManageRoles', 'ViewAuditLog', 'ManageMessages', 'KickMembers', 'BanMembers', 'ModerateMembers'] },
-    { key: 'moderator', name: 'Moderator', color: 0x3498DB, permissions: ['ViewAuditLog', 'ManageMessages', 'KickMembers', 'BanMembers', 'ModerateMembers'] },
-    { key: 'support', name: 'Support', color: 0x9B59B6, permissions: ['ManageMessages'] },
-    { key: 'vip', name: 'VIP', color: 0xF1C40F, permissions: [] },
-    { key: 'gamer', name: 'Gamer', color: 0x2ECC71, permissions: [] },
-    { key: 'member', name: 'Member', color: 0x95A5A6, permissions: [] },
-];
 
 const REQUIRED_BOT_PERMISSIONS = [
     PermissionFlagsBits.ManageChannels,
@@ -29,32 +20,74 @@ const REQUIRED_BOT_PERMISSIONS = [
     PermissionFlagsBits.ReadMessageHistory,
 ];
 
-function makeOverwrites(guild, roles, visibility = 'public') {
+const CHANNEL_TYPES = {
+    text: ChannelType.GuildText,
+    voice: ChannelType.GuildVoice,
+    announcement: ChannelType.GuildAnnouncement,
+    forum: ChannelType.GuildForum,
+};
+
+const SETUP_REASON = 'MysticBot template installer';
+
+function permissionBits(names, label) {
+    return names.map((name) => {
+        const permission = PermissionFlagsBits[name];
+        if (permission === undefined) {
+            throw new Error(`Template ${label} contains unknown Discord permission "${name}".`);
+        }
+        return permission;
+    });
+}
+
+function makeCategoryOverwrites(guild, roles, visibility) {
     const everyone = {
         id: guild.roles.everyone.id,
         type: OverwriteType.Role,
-        allow: visibility === 'staff' ? [] : [PermissionFlagsBits.ViewChannel],
-        deny: visibility === 'staff' ? [PermissionFlagsBits.ViewChannel] : [],
+        allow: visibility === 'public' ? [PermissionFlagsBits.ViewChannel] : [],
+        deny: visibility === 'public' ? [] : [PermissionFlagsBits.ViewChannel],
     };
 
-    if (visibility !== 'staff') {
-        return [everyone];
-    }
+    if (visibility === 'public') return [everyone];
 
-    const staffRoleKeys = visibility === 'staff'
-        ? ['owner', 'admin', 'moderator', 'support']
-        : [];
+    const allowedRoleKeys = visibility === 'private'
+        ? ['owner', 'admin']
+        : ['owner', 'admin', 'moderator', 'support'];
+
     return [
         everyone,
-        ...staffRoleKeys
+        ...allowedRoleKeys
             .filter((key) => roles[key])
             .map((key) => ({
                 id: roles[key].id,
                 type: OverwriteType.Role,
-                allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory],
+                allow: [
+                    PermissionFlagsBits.ViewChannel,
+                    PermissionFlagsBits.SendMessages,
+                    PermissionFlagsBits.ReadMessageHistory,
+                ],
                 deny: [],
             })),
     ];
+}
+
+function makeReadOnlyOverwrites(guild, roles, categoryVisibility) {
+    const base = makeCategoryOverwrites(guild, roles, categoryVisibility);
+    const everyone = base.find((entry) => entry.id === guild.roles.everyone.id);
+    everyone.allow = [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.ReadMessageHistory];
+    everyone.deny = [PermissionFlagsBits.SendMessages];
+
+    const writableStaffKeys = categoryVisibility === 'private'
+        ? ['owner', 'admin']
+        : ['owner', 'admin', 'moderator', 'support'];
+
+    for (const key of writableStaffKeys) {
+        if (!roles[key]) continue;
+        const overwrite = base.find((entry) => entry.id === roles[key].id);
+        if (overwrite && !overwrite.allow.includes(PermissionFlagsBits.SendMessages)) {
+            overwrite.allow.push(PermissionFlagsBits.SendMessages);
+        }
+    }
+    return base;
 }
 
 async function ensureRole(guild, definition, counts) {
@@ -64,62 +97,85 @@ async function ensureRole(guild, definition, counts) {
         return existing;
     }
 
+    const permissions = permissionBits(definition.permissions, `role "${definition.key}"`);
     const role = await guild.roles.create({
         name: definition.name,
-        color: definition.color,
-        permissions: definition.permissions,
-        hoist: ['owner', 'admin', 'moderator'].includes(definition.key),
-        mentionable: false,
-        reason: 'MysticBot one-click gaming server setup',
+        color: definition.color ? Number.parseInt(definition.color.slice(1), 16) : undefined,
+        permissions,
+        hoist: definition.hoist,
+        mentionable: definition.mentionable,
+        reason: SETUP_REASON,
     });
     counts.rolesCreated += 1;
     return role;
 }
 
-async function ensureCategory(guild, name, overwrites, counts) {
+async function ensureCategory(guild, definition, overwrites, counts) {
     const existing = guild.channels.cache.find(
-        (channel) => channel.type === ChannelType.GuildCategory && channel.name === name,
+        (channel) => channel.type === ChannelType.GuildCategory && channel.name === definition.name,
     );
+
     if (existing) {
         counts.categoriesReused += 1;
+        await existing.permissionOverwrites.set(overwrites, SETUP_REASON);
         return existing;
     }
 
     const category = await guild.channels.create({
-        name,
+        name: definition.name,
         type: ChannelType.GuildCategory,
         permissionOverwrites: overwrites,
-        reason: 'MysticBot one-click gaming server setup',
+        reason: SETUP_REASON,
     });
     counts.categoriesCreated += 1;
     return category;
 }
 
-async function ensureChannel(guild, category, definition, overwrites, counts) {
+async function ensureChannel(guild, category, definition, categoryVisibility, roles, counts) {
+    const type = CHANNEL_TYPES[definition.type];
+    if (type === undefined) {
+        throw new Error(`Channel "${definition.key}" uses unsupported type "${definition.type}".`);
+    }
+
     const existing = guild.channels.cache.find(
         (channel) => channel.parentId === category.id
             && channel.name === definition.name
-            && channel.type === definition.type,
+            && channel.type === type,
     );
+
+    const options = {
+        topic: definition.topic,
+        reason: SETUP_REASON,
+    };
+
+    if (definition.readOnly) {
+        options.permissionOverwrites = makeReadOnlyOverwrites(guild, roles, categoryVisibility);
+    }
+
     if (existing) {
         counts.channelsReused += 1;
+        if (definition.type === 'text' || definition.type === 'announcement' || definition.type === 'forum') {
+            await existing.edit({ topic: definition.topic, ...(definition.readOnly ? { permissionOverwrites: options.permissionOverwrites } : {}) });
+        } else if (definition.readOnly) {
+            await existing.permissionOverwrites.set(options.permissionOverwrites, SETUP_REASON);
+        }
         return existing;
     }
 
     const channel = await guild.channels.create({
+        ...options,
         name: definition.name,
-        type: definition.type,
+        type,
         parent: category.id,
-        permissionOverwrites: overwrites,
-        topic: definition.topic,
-        reason: 'MysticBot one-click gaming server setup',
+        ...(definition.readOnly ? {} : {}),
     });
     counts.channelsCreated += 1;
     return channel;
 }
 
-async function runGamingSetup(interaction) {
+async function runTemplateSetup(interaction, templateId) {
     const { guild, client } = interaction;
+    const template = await loadTemplate(templateId);
     const counts = {
         rolesCreated: 0,
         rolesReused: 0,
@@ -131,101 +187,49 @@ async function runGamingSetup(interaction) {
 
     await guild.roles.fetch();
     await guild.channels.fetch();
+
     const botMember = guild.members.me || await guild.members.fetch(client.user.id);
     const missing = REQUIRED_BOT_PERMISSIONS.filter((permission) => !botMember.permissions.has(permission));
-
     if (missing.length) {
-        const names = missing.map((permission) => Object.entries(PermissionFlagsBits).find(([, value]) => value === permission)?.[0] || String(permission));
+        const names = missing.map((permission) =>
+            Object.entries(PermissionFlagsBits).find(([, value]) => value === permission)?.[0] || String(permission),
+        );
         throw new Error(`I need these server permissions before setup: ${names.join(', ')}. Re-invite me with Manage Channels and Manage Roles enabled.`);
     }
 
     const roles = {};
-    for (const definition of ROLE_DEFINITIONS) {
+    for (const definition of template.roles) {
         roles[definition.key] = await ensureRole(guild, definition, counts);
     }
 
-    const publicOverwrites = makeOverwrites(guild, roles, 'public');
-    const staffOverwrites = makeOverwrites(guild, roles, 'staff');
-
-    const layout = [
-        {
-            name: '📌 START HERE',
-            visibility: 'public',
-            channels: [
-                { name: 'rules', type: ChannelType.GuildText, topic: 'Read the community rules before chatting.' , readOnly: true },
-                { name: 'announcements', type: ChannelType.GuildText, topic: 'Official server announcements.', readOnly: true },
-                { name: 'welcome', type: ChannelType.GuildText, topic: 'New member welcomes and introductions.' },
-            ],
-        },
-        {
-            name: '💬 COMMUNITY',
-            visibility: 'public',
-            channels: [
-                { name: 'general', type: ChannelType.GuildText, topic: 'General community conversation.' },
-                { name: 'introductions', type: ChannelType.GuildText, topic: 'Introduce yourself to the community.' },
-                { name: 'media', type: ChannelType.GuildText, topic: 'Share screenshots, images, and videos.' },
-                { name: 'bot-commands', type: ChannelType.GuildText, topic: 'Use bot commands here.' },
-            ],
-        },
-        {
-            name: '🎮 GAMING',
-            visibility: 'public',
-            channels: [
-                { name: 'gaming-chat', type: ChannelType.GuildText, topic: 'Talk about games and gaming news.' },
-                { name: 'looking-for-group', type: ChannelType.GuildText, topic: 'Find teammates and organize sessions.' },
-                { name: 'clips-and-highlights', type: ChannelType.GuildText, topic: 'Share your best gaming moments.' },
-            ],
-        },
-        {
-            name: '🔊 VOICE',
-            visibility: 'public',
-            channels: [
-                { name: 'General Voice', type: ChannelType.GuildVoice },
-                { name: 'Gaming Squad', type: ChannelType.GuildVoice },
-            ],
-        },
-        {
-            name: '🎫 SUPPORT',
-            visibility: 'public',
-            channels: [
-                { name: 'open-a-ticket', type: ChannelType.GuildText, topic: 'Support area. Ticket panel automation will be configured in the next setup module.' },
-            ],
-        },
-        {
-            name: '🛡️ STAFF',
-            visibility: 'staff',
-            channels: [
-                { name: 'staff-chat', type: ChannelType.GuildText, topic: 'Private staff coordination.' },
-                { name: 'mod-logs', type: ChannelType.GuildText, topic: 'Private moderation and audit logs.' },
-            ],
-        },
-    ];
-
-    const createdChannels = {};
-    for (const section of layout) {
-        const overwrites = section.visibility === 'staff' ? staffOverwrites : publicOverwrites;
-        const category = await ensureCategory(guild, section.name, overwrites, counts);
-
-        for (const definition of section.channels) {
-            let channelOverwrites = overwrites;
-            if (definition.readOnly) {
-                channelOverwrites = [
-                    ...overwrites.filter((entry) => entry.id !== guild.roles.everyone.id),
-                    {
-                        id: guild.roles.everyone.id,
-                        type: OverwriteType.Role,
-                        allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.ReadMessageHistory],
-                        deny: [PermissionFlagsBits.SendMessages],
-                    },
-                ];
-            }
-            const channel = await ensureChannel(guild, category, definition, channelOverwrites, counts);
-            createdChannels[definition.name] = channel;
+    for (const requiredKey of ['member', 'moderator', 'admin']) {
+        if (!roles[requiredKey]) {
+            throw new Error(`The "${template.id}" template must define a "${requiredKey}" role for MysticBot's core configuration.`);
         }
     }
 
-    const modLogChannel = createdChannels['mod-logs'];
-    const generalChannel = createdChannels.general;
+    const channelsByKey = {};
+    for (const categoryDefinition of template.categories) {
+        const overwrites = makeCategoryOverwrites(guild, roles, categoryDefinition.visibility);
+        const category = await ensureCategory(guild, categoryDefinition, overwrites, counts);
+
+        for (const channelDefinition of categoryDefinition.channels) {
+            channelsByKey[channelDefinition.key] = await ensureChannel(
+                guild,
+                category,
+                channelDefinition,
+                categoryDefinition.visibility,
+                roles,
+                counts,
+            );
+        }
+    }
+
+    const modLogChannel = channelsByKey['mod-logs'];
+    const generalChannel = channelsByKey.general;
+    if (!modLogChannel || !generalChannel) {
+        throw new Error(`The "${template.id}" template must include channels with keys "mod-logs" and "general".`);
+    }
 
     await patchGuildConfig(client, guild.id, {
         autoRole: roles.member.id,
@@ -249,7 +253,7 @@ async function runGamingSetup(interaction) {
         announceLevelUp: true,
     });
 
-    return { counts, roles, createdChannels };
+    return { template, counts };
 }
 
 export default {
@@ -261,7 +265,7 @@ export default {
         .addSubcommand((subcommand) =>
             subcommand
                 .setName('gaming')
-                .setDescription('Create a complete gaming community server layout and configure core features'),
+                .setDescription('Install the Gaming Community template and configure core features'),
         ),
 
     async execute(interaction) {
@@ -278,27 +282,27 @@ export default {
         await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
         try {
-            const { counts } = await runGamingSetup(interaction);
+            const { template, counts } = await runTemplateSetup(interaction, 'gaming');
             const embed = new EmbedBuilder()
                 .setColor(0x2ECC71)
-                .setTitle('🎮 Gaming server setup completed')
-                .setDescription('MysticBot created or reused the server structure and configured core community features. Existing channels and roles were not deleted.')
+                .setTitle(`🎮 ${template.name} setup completed`)
+                .setDescription(`MysticBot installed template version ${template.version}. Existing matching roles, categories, and channels were reused; no server resources were deleted.`)
                 .addFields(
                     { name: 'Roles', value: `Created: **${counts.rolesCreated}** · Reused: **${counts.rolesReused}**`, inline: true },
                     { name: 'Categories', value: `Created: **${counts.categoriesCreated}** · Reused: **${counts.categoriesReused}**`, inline: true },
                     { name: 'Channels', value: `Created: **${counts.channelsCreated}** · Reused: **${counts.channelsReused}**`, inline: true },
                     { name: 'Configured', value: 'Auto-role target, moderation role mapping, audit logging, and leveling.' },
-                    { name: 'Next', value: 'Ticket panel, welcome message, and reaction-role panel automation are the next setup modules.' },
+                    { name: 'Not included yet', value: 'Welcome embeds, onboarding questions, reaction/button roles, ticket panel, and banner posting are separate upcoming modules.' },
                 )
-                .setFooter({ text: 'MysticBot · One-click setup' })
+                .setFooter({ text: 'MysticBot · Template installer' })
                 .setTimestamp();
 
             await interaction.editReply({ embeds: [embed] });
-            logger.info(`Gaming server setup completed for guild ${interaction.guildId} by ${interaction.user.id}`, counts);
+            logger.info(`Template "${template.id}" setup completed for guild ${interaction.guildId} by ${interaction.user.id}`, counts);
         } catch (error) {
-            logger.error(`Gaming server setup failed for guild ${interaction.guildId}:`, error);
+            logger.error(`Template setup failed for guild ${interaction.guildId}:`, error);
             await interaction.editReply({
-                content: `Setup stopped: ${error.message}\n\nYou can safely run `/setup gaming` again; existing matching resources will be reused.`,
+                content: `Setup stopped: ${error.message}\n\nYou can run `/setup gaming` again after fixing the issue. Existing matching resources will be reused.`,
                 embeds: [],
             });
         }
