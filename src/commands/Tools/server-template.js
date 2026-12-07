@@ -1,4 +1,5 @@
 import { SlashCommandBuilder, PermissionFlagsBits, MessageFlags, EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } from 'discord.js';
+import { logger } from '../../utils/logger.js';
 import {
     saveServerTemplate, listServerTemplates, getServerTemplate, renameServerTemplate,
     modifyServerTemplate, updateServerTemplateDescription, deleteServerTemplate, applyServerTemplate,
@@ -119,7 +120,26 @@ export default {
                 }
             }
         } catch (error) {
-            return interaction.editReply(`Template operation failed: ${error.message}`);
+            logger.error('Template operation failed', {
+                error,
+                guildId: interaction.guildId,
+                userId: interaction.user?.id,
+                action,
+            });
+            const message = `Template operation failed: ${error.message}`;
+            try {
+                return await interaction.editReply(message);
+            } catch (replyError) {
+                logger.error('Could not edit the template interaction response', {
+                    error: replyError,
+                    guildId: interaction.guildId,
+                    action,
+                });
+                if (interaction.deferred || interaction.replied) {
+                    return interaction.followUp({ content: message, flags: MessageFlags.Ephemeral }).catch(() => null);
+                }
+                return null;
+            }
         }
     },
 };
